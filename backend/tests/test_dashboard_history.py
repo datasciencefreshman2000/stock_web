@@ -34,6 +34,9 @@ def test_history_requires_auth_and_validates_scope(monkeypatch):
         assert client.get('/api/dashboard/history?account=unknown').status_code == 422
         assert client.get('/api/dashboard/history?days=999999').status_code == 422
         assert client.get('/api/dashboard/history').json()['points'] == []
+        for days in (7,30,90,180,365,3660):
+            assert client.get(f'/api/dashboard/history?account=__overall__&days={days}').status_code == 200
+        assert client.get('/api/dashboard/history?days=0').status_code == 422
 
 
 def test_checkpoint_boundary_advances_even_without_new_edits():
