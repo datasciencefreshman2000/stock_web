@@ -17,8 +17,11 @@ import numpy as np
 import pandas as pd
 
 DATA_DIR = Path(__file__).resolve().parents[2] / "data"
-CACHE = DATA_DIR / "price_history.parquet"
-CACHE_META = DATA_DIR / "price_history.meta.json"
+# The Fugle backfill owns price_history.parquet and writes raw OHLC plus
+# adj_close. Keep the normalized research cache separate so a backfill can
+# never overwrite adjusted bars while leaving adjusted-cache metadata behind.
+CACHE = DATA_DIR / "price_history_adjusted.parquet"
+CACHE_META = DATA_DIR / "price_history_adjusted.meta.json"
 
 REQUIRED_COLUMNS = ["symbol", "date", "open", "high", "low", "close", "volume"]
 
@@ -61,7 +64,7 @@ def adjust_ohlc(df: pd.DataFrame) -> pd.DataFrame:
         return df
     df = df.copy()
     factor = pd.to_numeric(df["adj_close"], errors="coerce") / pd.to_numeric(df["close"], errors="coerce").replace(0, np.nan)
-    if factor.isna().any() or (factor <= 0).any():
+    if factor.isna().any() or not np.isfinite(factor).all() or (factor <= 0).any():
         raise ValueError("還原價格缺漏或無效，不能產生一致的 OHLC")
     for column in ("open", "high", "low", "close"):
         if column in df:
@@ -158,7 +161,7 @@ def load_prices(symbols: list[str] | None = None,
     if df is not None:
         if symbols:
             df = df[df["symbol"].isin(symbols)]
-        return df, "本地快取 (data/price_history.parquet)"
+        return df, "本地還原價快取 (data/price_history_adjusted.parquet)"
 
     df = load_from_supabase(symbols)
     if df is not None:

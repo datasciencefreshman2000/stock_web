@@ -17,11 +17,8 @@ def analyze_account_trades(
     if not tickers:
         return {}
 
-    if not use_checkpoints:
-        return analyze_account(account, trades)
-
     actions_by_symbol, etf_symbols = load_reference_data(account, tickers)
-    checkpoints = list_latest_checkpoints(account, checkpoint_boundary())
+    checkpoints = list_latest_checkpoints(account, checkpoint_boundary()) if use_checkpoints else {}
     return analyze_account(
         account,
         trades,

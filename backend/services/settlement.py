@@ -70,6 +70,7 @@ def _state_to_checkpoint(account: str, ticker: str, as_of_date: str, state: Fifo
         "realized_pnl": state.realized_pnl,
         "total_fee": state.total_fee,
         "total_tax": state.total_tax,
+        "dividend_income": state.dividend_income,
         "unmatched_sell_balance": state.unmatched_sell_balance,
         "unmatched_sell_qty": state.unmatched_sell_qty,
         "unmatched_sell_value": state.unmatched_sell_value,
@@ -154,6 +155,15 @@ def _resume_point(
         return FifoState(), ticker_trades, actions
 
     as_of = str(checkpoint.get("as_of_date") or "")
+    # Older database checkpoints omit dividend income. Replaying only events
+    # after the checkpoint would silently lose every earlier cash dividend.
+    payload = checkpoint.get("lots_payload") or checkpoint
+    if "dividend_income" not in payload and any(
+        action.get("action_type") == "cash_dividend"
+        and str(action.get("ex_date") or "") <= as_of
+        for action in actions
+    ):
+        return FifoState(), ticker_trades, actions
     covered = [t for t in ticker_trades if trade_date_key(t) <= as_of]
 
     # 第二層防線：涵蓋筆數對不上代表有交易被改過，checkpoint 不可信

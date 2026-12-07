@@ -13,7 +13,7 @@ export default function HoldingsTable({ holdings, account, currency = 'TWD' }) {
   const [expanded, setExpanded] = useState(false)
   const [compact, setCompact] = useState(false)
   const [activeTicker, setActiveTicker] = useState('')
-  const detailRef = useRef(null)
+  const tableRef = useRef(null)
 
   // 買入明細的 FIFO 由後端計算（含股票分割調整），前端只負責顯示
   const lotsQuery = useBuyLotsQuery(account, activeTicker)
@@ -47,9 +47,11 @@ export default function HoldingsTable({ holdings, account, currency = 'TWD' }) {
     if (!activeTicker) return
 
     function closeOnOutside(event) {
-      if (detailRef.current && !detailRef.current.contains(event.target)) {
-        setActiveTicker('')
-      }
+      // Mobile and desktop details coexist in the DOM. A shared detail ref
+      // points at the hidden desktop copy and misclassifies mobile clicks.
+      if (tableRef.current?.contains(event.target)
+        && event.target.closest?.('[data-holding-detail], [data-holding-ticker]')) return
+      setActiveTicker('')
     }
 
     document.addEventListener('mousedown', closeOnOutside)
@@ -71,7 +73,6 @@ export default function HoldingsTable({ holdings, account, currency = 'TWD' }) {
         currency={currency}
         hideAmounts={hideAmounts}
         onClose={() => setActiveTicker('')}
-        detailRef={detailRef}
         className={className}
       />
     )
@@ -82,7 +83,7 @@ export default function HoldingsTable({ holdings, account, currency = 'TWD' }) {
   }
 
   return (
-    <div className="overflow-hidden rounded-md border border-line bg-surface">
+    <div ref={tableRef} className="overflow-hidden rounded-md border border-line bg-surface">
       <div className="hidden items-center justify-between border-b border-line bg-panel px-4 py-2 sm:flex">
         <div className="text-sm font-medium text-slate-200">持倉列表</div>
         <button
@@ -158,7 +159,7 @@ export default function HoldingsTable({ holdings, account, currency = 'TWD' }) {
               <Fragment key={row.ticker}>
                 <tr key={row.ticker} className={`border-b border-line/70 transition-colors last:border-0 hover:bg-sky-500/5 ${activeTicker === row.ticker ? 'bg-sky-500/5' : ''}`}>
                   <td className="px-4 py-3">
-                    <button type="button" onClick={() => toggleDetail(row.ticker)} className="group min-h-0 rounded-md px-1 py-0.5 text-left transition hover:-translate-y-0.5 hover:bg-sky-500/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-400/70 active:scale-[0.98]">
+                    <button type="button" data-holding-ticker onClick={() => toggleDetail(row.ticker)} className="group min-h-0 rounded-md px-1 py-0.5 text-left transition hover:-translate-y-0.5 hover:bg-sky-500/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-400/70 active:scale-[0.98]">
                       <div className="font-medium text-white underline-offset-4 group-hover:text-sky-100 group-hover:underline">{row.ticker}</div>
                       {row.company_name ? <div className="text-xs text-slate-400">{row.company_name}</div> : null}
                     </button>

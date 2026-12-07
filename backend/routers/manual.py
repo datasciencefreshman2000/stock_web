@@ -17,6 +17,9 @@ from repositories.manual import (
 from repositories.operations import atomic_write
 from services.movements import write_movement, write_credit_payment
 from models import CreditCardPaymentCreate
+from models import CashAdjustment
+from repositories.operations import adjust_cash
+from uuid import UUID
 from repositories.manual import list_balance_adjustments
 
 # 整個 router 都需要登入
@@ -60,6 +63,12 @@ def patch_cash(cash_id: str, update: CashUpdate) -> dict:
 def add_cash(payload: CashCreate) -> dict:
     cash = atomic_write("cash.create", payload.model_dump(mode="json"))
     money_changed("cash")
+    return {"success": True, "cash": cash}
+
+
+@router.post("/cash/{cash_id}/adjustments")
+def add_cash_adjustment(cash_id: UUID, payload: CashAdjustment) -> dict:
+    cash = adjust_cash(str(cash_id), payload.model_dump(mode="json"))
     return {"success": True, "cash": cash}
 
 

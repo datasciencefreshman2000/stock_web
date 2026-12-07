@@ -96,30 +96,45 @@ async function request(path, options = {}) {
     else if (method === 'DELETE') url += `${url.includes('?') ? '&' : '?'}operation_id=${id}`
   }
   const controller = new AbortController()
+  const signal = options.signal ? AbortSignal.any([options.signal, controller.signal]) : controller.signal
   const timeout = setTimeout(() => controller.abort(), 30000)
-  let res
-  try { res = await fetch(`${BASE}${url}`, { ...options, body, headers, signal: options.signal || controller.signal }) }
-  catch (error) { throw new ApiError(error.name === 'AbortError' ? '連線逾時，請重試；同一操作不會重複入帳。' : '網路連線失敗，請檢查連線後重試。', 0) }
-  finally { clearTimeout(timeout) }
-
-  if (res.status === 401) {
-    auth.clear()
-    unauthorizedHandlers.forEach((handler) => handler())
-    throw new ApiError('請重新登入', 401)
-  }
-
-  if (!res.ok) {
-    let message = `API error: ${res.status}`
-    try {
-      const body = await res.json()
-      message = formatDetail(body.detail) || message
-    } catch {
-      // Keep default message.
+  try {
+    const res = await fetch(`${BASE}${url}`, { ...options, body, headers, signal })
+    if (res.status === 401) {
+      auth.clear()
+      unauthorizedHandlers.forEach((handler) => handler())
+      throw new ApiError('請重新登入', 401)
     }
-    throw new ApiError(message, res.status)
+    if (!res.ok) {
+      // A rejected request cannot have committed this operation. Unknown 5xx
+      // results retain their ID so a later retry can confirm the original write.
+      if (res.status >= 400 && res.status < 500) retryOperations.delete(operationKey)
+      let message = `API error: ${res.status}`
+      try {
+        const errorBody = await res.json()
+        message = formatDetail(errorBody.detail) || message
+      } catch (error) {
+        if (signal.aborted) throw error
+        // An invalid error body still has a useful HTTP status.
+      }
+      throw new ApiError(message, res.status)
+    }
+    const result = await res.json()
+    // Reading/parsing the body can fail after the server committed a write.
+    // Release the retry ID only after a complete successful response arrives.
+    retryOperations.delete(operationKey)
+    return result
+  } catch (error) {
+    if (error instanceof ApiError) throw error
+    const message = controller.signal.aborted
+      ? '連線逾時，請重試；同一操作不會重複入帳。'
+      : options.signal?.aborted ? '請求已取消；已送出的操作請以相同內容重試確認結果。'
+        : error instanceof SyntaxError ? '回應資料不完整，請以相同內容重試；同一操作不會重複入帳。'
+          : '網路連線失敗，請檢查連線後重試。'
+    throw new ApiError(message, 0)
+  } finally {
+    clearTimeout(timeout)
   }
-  retryOperations.delete(operationKey)
-  return res.json()
 }
 
 export const api = {
@@ -179,6 +194,7 @@ export const api = {
   updateCash: (id, amount, currency, meta = {}) =>
     request(`/manual/cash/${id}`, { method: 'PATCH', body: JSON.stringify({ amount, currency, ...meta }) }),
   createCash: (data) => request('/manual/cash', { method: 'POST', body: JSON.stringify(data) }),
+  adjustCash: (id, data) => request(`/manual/cash/${encodeURIComponent(id)}/adjustments`, { method: 'POST', body: JSON.stringify(data) }),
   createInvestment: (data) => request('/manual/investment', { method: 'POST', body: JSON.stringify(data) }),
   updateInvestment: (id, data) =>
     request(`/manual/investment/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),

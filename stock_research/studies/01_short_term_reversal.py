@@ -215,6 +215,9 @@ def stage_5_out_of_sample(df: pd.DataFrame, log: ResearchLog, lookback: int) -> 
     print("第 5 階段：樣本外驗證 —— 只能跑一次")
     print("=" * 70)
     log.mark_out_of_sample_used()
+    # Persist the claim before computing or displaying OOS results. A later
+    # process must see the flag even if this run fails after revealing results.
+    log.save()
 
     oos = df[df["date"] >= IN_SAMPLE_END]
     data = build_features(oos, lookback, HOLDING_DAYS)
@@ -240,7 +243,7 @@ def main() -> None:
     print(f"資料來源：{source}")
     print(f"標的數 {df['symbol'].nunique()}｜期間 {df['date'].min():%Y-%m-%d} ~ {df['date'].max():%Y-%m-%d}｜共 {len(df):,} 列")
 
-    log = ResearchLog(
+    log = ResearchLog.resume(
         study="01_short_term_reversal",
         hypothesis="連續下跌後的個股，未來 20 日有均值回歸傾向",
         mechanism="短期賣壓造成流動性折價，提供流動性者獲得補償",

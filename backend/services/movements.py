@@ -7,6 +7,10 @@ from services.calculator import analyze_account_trades
 from services.money import decimal
 
 
+def is_non_cash_source(name: str, category: str | None = None) -> bool:
+    return any(word in name for word in ('欠錢', '待收', '待還')) or category in ('負債', '應收款', '自訂資產')
+
+
 def write_credit_payment(payload: dict) -> dict:
     movement = {**payload, 'from_bucket': payload['source_name'], 'to_bucket': '信用卡欠錢',
                 'affects_balance': True, 'note': '信用卡繳款' + (' - ' + payload['note'] if payload.get('note') else '')}
@@ -22,8 +26,8 @@ def write_credit_payment(payload: dict) -> dict:
         raise HTTPException(400, '付款帳戶或欠款帳戶不正確。')
     if source['currency'] != payload['currency'] or debt['currency'] != payload['currency']:
         raise HTTPException(400, '繳款須使用同幣別現金，請先完成換匯。')
-    if any(word in source['name'] for word in ('欠錢', '待收', '待還')) or source.get('category') in ('負債', '應收款'):
-        raise HTTPException(400, '請選擇實際現金帳戶，應收款與負債不能作為付款來源。')
+    if is_non_cash_source(source['name'], source.get('category')):
+        raise HTTPException(400, '請選擇實際現金帳戶，應收款、負債與自訂資產不能作為付款來源。')
     amount, available, owing = decimal(payload['amount']), decimal(source.get('amount')), -decimal(debt.get('amount'))
     if owing <= 0:
         raise HTTPException(409, '信用卡已繳清，請重新讀取。')
@@ -73,6 +77,9 @@ def write_movement(action: str, payload: dict | None = None, record_id=None, ope
     for key, delta in balance_effects(current, names).items():
         effects[key] = effects.get(key, decimal(0)) + delta
     if repayment:
+        source = next((row for row in cash_rows if row['name'] == payload['from_bucket'] and row['currency'] == payload['currency']), None)
+        if is_non_cash_source(payload['from_bucket'], source.get('category') if source else None):
+            raise HTTPException(400, '請選擇實際現金帳戶，應收款、負債與自訂資產不能作為付款來源。')
         # Ledger edits and the general transfer form must also respect current
         # balances. Net effects include reversal of the old payment on edits.
         for (kind, name, currency), delta in effects.items():

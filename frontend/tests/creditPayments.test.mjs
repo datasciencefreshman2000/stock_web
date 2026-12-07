@@ -17,6 +17,11 @@ test('pay all uses latest full debt, not the partial amount draft',()=>{
 test('only same-currency cash can be selected',()=>{
   assert.deepEqual(paymentSources(rows,'TWD').map(row=>row.id),['cash'])
 })
+
+test('free signed entries are not spendable credit-card payment accounts',()=>{
+  const entries = [...rows, { id: 'free', name: '自行估計的金額', category: '自訂資產', currency: 'TWD', amount: 50000 }]
+  assert.deepEqual(paymentSources(entries,'TWD').map(row=>row.id),['cash'])
+})
 test('overpayment, insufficient cash, zero and fractional cents are blocked',()=>{
   for (const amount of ['30001','0','1.001']) assert.ok(creditPaymentState(rows,{...draft,amount}).error)
   assert.ok(creditPaymentState(rows.map(row=>row.id==='cash'?{...row,amount:100}:row),draft).error)

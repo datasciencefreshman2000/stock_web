@@ -18,7 +18,10 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import database  # noqa: E402
+import pytest
 from repositories import trades as trades_repo  # noqa: E402
+from repositories import corporate_actions as actions_repo  # noqa: E402
+from repositories import manual as manual_repo  # noqa: E402
 
 MAX_ROWS = 1000        # PostgREST 的預設上限
 
@@ -26,11 +29,12 @@ MAX_ROWS = 1000        # PostgREST 的預設上限
 class FakePostgrest:
     """模擬 PostgREST：不管你要多少，一次最多給 MAX_ROWS 列。"""
 
-    def __init__(self, rows, calls):
+    def __init__(self, rows, calls, orders=None):
         self._rows = rows
         self._calls = calls
         self._start = 0
         self._stop = MAX_ROWS - 1
+        self._orders = orders
 
     def select(self, *a, **k):
         return self
@@ -41,6 +45,9 @@ class FakePostgrest:
     def in_(self, *a, **k):
         return self
 
+    def is_(self, *a, **k):
+        return self
+
     def gte(self, *a, **k):
         return self
 
@@ -48,6 +55,8 @@ class FakePostgrest:
         return self
 
     def order(self, *a, **k):
+        if self._orders is not None:
+            self._orders.append(a[0])
         return self
 
     def range(self, start, stop):
@@ -60,8 +69,8 @@ class FakePostgrest:
         return type("R", (), {"data": window})()
 
 
-def fake_db(rows, calls):
-    return type("S", (), {"table": lambda self, name: FakePostgrest(rows, calls)})()
+def fake_db(rows, calls, orders=None):
+    return type("S", (), {"table": lambda self, name: FakePostgrest(rows, calls, orders)})()
 
 
 def make_trades(n):
@@ -120,3 +129,27 @@ def test_old_single_query_would_have_lost_data():
     assert len(truncated) == 1000
     assert truncated[-1]["id"] == "999"
     assert rows[-1]["id"] == "2349", "第 1000 筆之後的交易全部看不到"
+
+
+def test_corporate_actions_are_not_truncated_at_1000_rows(monkeypatch):
+    rows = [dict(id=str(index), symbol="AAA", ex_date="2026-01-01") for index in range(1201)]
+    calls = []
+    monkeypatch.setattr(actions_repo, "get_supabase", lambda: fake_db(rows, calls))
+    result = actions_repo.list_corporate_actions(["AAA"])
+    assert len(result["AAA"]) == 1201
+    assert [count for _, count in calls] == [1000, 201]
+
+
+@pytest.mark.parametrize("reader,args,ordering", [
+    (manual_repo.list_cash_accounts, (), ["name", "id"]),
+    (manual_repo.list_manual_investments, (), ["name", "id"]),
+    (manual_repo.list_capital_movement_options, ("income_source",), ["label", "id"]),
+    (manual_repo.list_manual_values, (), ["key"]),
+])
+def test_manual_rows_are_complete_with_stable_pagination(monkeypatch, reader, args, ordering):
+    rows = [dict(id=str(index), key=f"value-{index}", name="same-name", label="same-label") for index in range(1201)]
+    calls, orders = [], []
+    monkeypatch.setattr(manual_repo, "get_supabase", lambda: fake_db(rows, calls, orders))
+    assert reader(*args) == rows
+    assert [count for _, count in calls] == [1000, 201]
+    assert orders == ordering * 2

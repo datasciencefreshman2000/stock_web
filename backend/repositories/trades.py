@@ -17,8 +17,16 @@ def list_trade_page(account: str, ticker=None, start_date=None, end_date=None, c
         raise HTTPException(404, "找不到帳戶。")
     if cursor:
         try:
-            before = json.loads(base64.urlsafe_b64decode(cursor.encode()))
-            date.fromisoformat(before['date']); datetime.fromisoformat(before['created_at'].replace('Z', '+00:00')); UUID(before['id'])
+            decoded = json.loads(base64.b64decode(cursor.encode("ascii"), altchars=b"-_", validate=True))
+            if not isinstance(decoded, dict) or any(
+                not isinstance(decoded.get(key), str) for key in ("date", "created_at", "id")
+            ):
+                raise ValueError("Invalid cursor shape")
+            before = {
+                "date": date.fromisoformat(decoded["date"]).isoformat(),
+                "created_at": datetime.fromisoformat(decoded["created_at"].replace("Z", "+00:00")).isoformat(),
+                "id": str(UUID(decoded["id"])),
+            }
         except (ValueError, KeyError, TypeError):
             raise HTTPException(400, "分頁資訊已失效，請重新查詢。") from None
     rows = get_supabase().rpc("list_app_trades_page", {"p_account": account, "p_ticker": ticker or None,

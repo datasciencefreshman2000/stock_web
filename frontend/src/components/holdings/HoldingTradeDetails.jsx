@@ -3,11 +3,11 @@ import { X } from 'lucide-react'
 import { maskAmount } from '../../context/PrivacyContext'
 import { money, number, percent, pnlClass } from '../../utils/format'
 
-export default function HoldingTradeDetails({ row, trades, loading, error, currency, hideAmounts, onClose, detailRef, className = '' }) {
+export default function HoldingTradeDetails({ row, trades, loading, error, currency, hideAmounts, onClose, className = '' }) {
   const currentPrice = row.current_price == null ? null : Number(row.current_price)
 
   return (
-    <div ref={detailRef} className={`rounded-md border border-line bg-panel/70 p-3 ${className}`}>
+    <div data-holding-detail className={`rounded-md border border-line bg-panel/70 p-3 ${className}`}>
       <div className="mb-2 flex items-center justify-between gap-3">
         <div>
           <div className="text-sm font-medium text-white">{row.ticker} 買入紀錄</div>

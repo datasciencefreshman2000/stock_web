@@ -9,6 +9,7 @@
 """
 
 from dataclasses import dataclass, field
+from collections import deque
 
 from services.constants import ETF_LIST, TW_ACCOUNTS
 from services.fees import calc_tw_fee, calc_tw_tax
@@ -29,7 +30,7 @@ class BuyLot:
 class FifoState:
     """可序列化的 FIFO 狀態，對應資料表 fifo_checkpoints。"""
 
-    lots: list[BuyLot] = field(default_factory=list)
+    lots: deque[BuyLot] = field(default_factory=deque)
     total_cost: float = 0.0
     realized_pnl: float = 0.0
     total_fee: float = 0.0
@@ -60,10 +61,10 @@ class FifoState:
             return cls()
         lots_raw = data.get("lots") or []
         return cls(
-            lots=[
+            lots=deque(
                 BuyLot(qty=float(lot["qty"]), cost_per_share=float(lot["cost_per_share"]))
                 for lot in lots_raw
-            ],
+            ),
             total_cost=float(data.get("total_cost") or 0),
             realized_pnl=float(data.get("realized_pnl") or 0),
             total_fee=float(data.get("total_fee") or 0),
@@ -181,7 +182,7 @@ def apply_trades(
                 remaining -= qty
                 matched_qty += qty
                 if lot.qty < EPSILON:
-                    state.lots.pop(0)
+                    state.lots.popleft()
 
             state.total_cost -= cost_of_sold
             if matched_qty > EPSILON:

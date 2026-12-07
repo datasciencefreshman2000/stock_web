@@ -9,6 +9,7 @@ import AccountInvestedPanel from '../components/cash/AccountInvestedPanel'
 const CashBalanceChart = lazy(() => import('../components/cash/CashBalanceChart'))
 import CapitalMovementPanel from '../components/cash/CapitalMovementPanel'
 import CreditCardPaymentPanel from '../components/cash/CreditCardPaymentPanel'
+import CashEntryPanel from '../components/cash/CashEntryPanel'
 import MobileNumericInput from '../components/cash/MobileNumericInput'
 import { BANK_ROWS, BASE_ROWS } from '../components/cash/constants'
 import { ErrorBlock, LoadingBlock } from '../components/StateBlock'
@@ -16,6 +17,7 @@ import SummaryCard from '../components/SummaryCard'
 import { maskAmount, usePrivacy } from '../context/PrivacyContext'
 import { useManualQuery, useSummaryQuery } from '../hooks/queries'
 import { money } from '../utils/format'
+import { customCashRows } from '../utils/cashEntries'
 
 export default function Cash() {
   const { hideAmounts } = usePrivacy()
@@ -110,7 +112,7 @@ export default function Cash() {
 
   function resetSelectedAccounts() {
     if (!window.confirm(`將選取的 ${selectedRows.size} 個帳戶台幣與美金填為 0？按儲存校正後會保留調整紀錄。`)) return
-    sortedGrouped
+    correctionGrouped
       .filter((item) => selectedRows.has(item.name))
       .forEach((item) => {
         updateCell(item, 'TWD', '0')
@@ -145,8 +147,9 @@ export default function Cash() {
     .filter((item) => Number(cellValue(item, 'TWD') || 0) > 0 || Number(cellValue(item, 'USD') || 0) > 0)
     .map((item) => item.name)
   const sortedGrouped = [...grouped].sort((a, b) => Math.abs(accountTotal(b)) - Math.abs(accountTotal(a)))
-  const activeGrouped = sortedGrouped.filter((item) => Math.abs(accountTotal(item)) > 0.000001)
-  const zeroGrouped = sortedGrouped.filter((item) => Math.abs(accountTotal(item)) <= 0.000001)
+  const correctionGrouped = sortedGrouped.filter(item => !customCashRows([item.TWD, item.USD].filter(Boolean)).length)
+  const activeGrouped = correctionGrouped.filter((item) => Math.abs(accountTotal(item)) > 0.000001)
+  const zeroGrouped = correctionGrouped.filter((item) => Math.abs(accountTotal(item)) <= 0.000001)
 
   function renderCashRow(item) {
     const twd = cellValue(item, 'TWD')
@@ -277,6 +280,7 @@ export default function Cash() {
 
       <p className="text-xs text-slate-400">淨額包含應收款與負債；應收款不等於可立即使用的現金。首次設定請先核對銀行餘額，再設定投資帳戶淨入金。</p>
       <CreditCardPaymentPanel rows={rows} hasCorrections={Object.keys(drafts).length > 0} openSignal={paymentSignal} />
+      <CashEntryPanel rows={rows} hasCorrections={Object.keys(drafts).length > 0} />
       <section className="overflow-hidden rounded-md border border-line bg-surface">
       <button type="button" aria-expanded={chartOpen} onClick={() => setChartOpen(open => !open)} className="flex w-full items-center justify-between bg-panel px-4 py-3 text-left text-sm">
         <span>查看現金、應收款與負債分布</span>{chartOpen ? <ChevronUp size={17} /> : <ChevronDown size={17} />}

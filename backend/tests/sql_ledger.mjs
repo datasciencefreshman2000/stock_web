@@ -17,6 +17,13 @@ const scalar = async sql=>(await db.query(sql)).rows[0]
 assert.equal((await scalar("select amount::float8 as amount from cash_accounts where name='duplicate' and archived_at is null")).amount,12)
 assert.equal((await scalar("select count(*)::integer as n from cash_accounts where name='duplicate' and archived_at is not null")).n,1)
 await db.exec(sql) // repeatable and no second merge
+await db.exec('create or replace function public.set_updated_at() returns trigger language plpgsql as $$ begin new.updated_at=now(); return new; end $$;')
+for (const name of (await readdir('supabase/migrations')).filter(n=>n.endsWith('.sql') && n!==migration).sort()) {
+  const upgrade=await readFile('supabase/migrations/'+name,'utf8')
+  await db.exec(upgrade)
+  await db.exec(upgrade) // additive upgrades also support a safe replay
+}
+assert.ok((await db.query("select proconfig from pg_proc where oid='public.set_updated_at()'::regprocedure")).rows[0].proconfig.some(value=>value.startsWith('search_path=')))
 assert.equal((await scalar("select amount::float8 as amount from cash_accounts where name='duplicate' and archived_at is null")).amount,12)
 await db.exec("insert into cash_accounts(name,currency,amount) values('test-bank','TWD',100000); insert into manual_values(key,value) values('invested_美股',2000) on conflict(key) do update set value=2000;")
 const revision = async ()=>(await scalar('select app_data_revision() as n')).n
@@ -74,6 +81,9 @@ await clean.exec((await readFile('tmp/database_setup.sql','utf8')).replace('crea
 for (const table of ['trades','cash_accounts','manual_values','manual_investments','capital_movements']) {
   assert.equal((await clean.query(`select count(*)::int as n from ${table}`)).rows[0].n,0,`${table} must start empty`)
 }
+const cashVerification=(await clean.exec(await readFile('backend/sql/verify_cash_adjustments.sql','utf8')))[0].rows
+assert.equal(cashVerification.length,5)
+assert.ok(cashVerification.every(row=>row.status==='PASS'))
 const verification = await clean.exec(await readFile('backend/sql/verify_reliable_ledger.sql','utf8'))
 assert.equal(verification.length,1)
 assert.equal(verification[0].rows[0].item,'overall')
@@ -83,5 +93,65 @@ await clean.exec('alter table public.cash_accounts disable row level security')
 const failedVerification = (await clean.exec(await readFile('backend/sql/verify_reliable_ledger.sql','utf8')))[0].rows
 assert.equal(failedVerification[0].status,'FAIL')
 assert.ok(failedVerification.some(row=>row.kind==='table_permissions' && row.item==='cash_accounts' && row.status==='FAIL'))
+await clean.exec('alter table public.cash_accounts enable row level security')
+
+// A custom liability is the same balance used by summaries, not a second ledger.
+const cashOp='10000000-0000-4000-8000-000000000001'
+const debt=(await clean.query("select apply_app_operation('cash.create',$1,null,$2) as result",[
+  {name:'小明借款',category:'負債',currency:'TWD',amount:-1000},cashOp,
+])).rows[0].result
+await clean.exec("insert into cash_accounts(name,currency,amount) values('銀行測試','TWD',5000)")
+const adjustOp='10000000-0000-4000-8000-000000000002'
+const payload={delta:250.25,reason:'已還部分款項',expected_updated_at:debt.updated_at}
+const adjust=async (row,data,operation)=>(await clean.query('select apply_cash_adjustment($1,$2,$3) as result',[row,data,operation])).rows[0].result
+const currentRevision=async ()=>(await clean.query('select app_data_revision() as n')).rows[0].n
+const beforeRevision=await currentRevision()
+await clean.query('select publish_app_caches($1,$2)',[beforeRevision,{main:{ok:true}}])
+await clean.exec('set role service_role')
+const updated=await adjust(debt.id,payload,adjustOp)
+assert.equal(Number(updated.amount),-749.75)
+assert.ok((await currentRevision())>beforeRevision)
+assert.equal((await clean.query("select read_app_cache('main') as value")).rows[0].value,null)
+const replayRevision=await currentRevision()
+assert.deepEqual(await adjust(debt.id,payload,adjustOp),updated) // replay before checking stale version
+assert.equal(await currentRevision(),replayRevision)
+assert.equal((await clean.query("select count(*)::int as n from balance_adjustments where operation_id=$1",[adjustOp])).rows[0].n,1)
+assert.equal(Number((await clean.query("select amount from cash_accounts where name='銀行測試'")).rows[0].amount),5000)
+await assert.rejects(adjust(debt.id,{...payload,delta:300},adjustOp),e=>e.code==='22023')
+await assert.rejects(adjust(debt.id,{...payload,delta:1},'10000000-0000-4000-8000-000000000003'),e=>e.code==='40001')
+for (const delta of [0,0.001,750,'NaN','Infinity']) {
+  await assert.rejects(adjust(debt.id,{delta,reason:'invalid'},'10000000-0000-4000-8000-000000000004'),e=>e.code==='22023')
+}
+await assert.rejects(adjust(debt.id,{delta:1,reason:'   '},'10000000-0000-4000-8000-000000000004'),e=>e.code==='22023')
+await assert.rejects(adjust('10000000-0000-4000-8000-000000000099',{delta:1,reason:'missing'},'10000000-0000-4000-8000-000000000004'),e=>e.code==='P0002')
+assert.equal(await currentRevision(),replayRevision) // rejected writes roll back all effects
+const cleared=await adjust(debt.id,{delta:749.75,reason:'結清',expected_updated_at:updated.updated_at},'10000000-0000-4000-8000-000000000005')
+assert.equal(Number(cleared.amount),0)
+assert.equal((await clean.query("select count(*)::int as n from balance_adjustments")).rows[0].n,2)
+await clean.exec('reset role')
+const large=(await clean.query("insert into cash_accounts(name,category,currency,amount) values('大額邊界','自訂資產','TWD',90071992547409) returning id")).rows[0]
+await assert.rejects(adjust(large.id,{delta:0.01,reason:'unsafe cents'},'10000000-0000-4000-8000-000000000007'),e=>e.code==='22023')
+const relative=(await clean.query("insert into cash_accounts(name,category,currency,amount) values('日常加減','自訂資產','TWD',1000) returning id")).rows[0]
+const creditEffect=[{kind:'cash',bucket:'日常加減',currency:'TWD',delta:'100'}]
+const credit=(await clean.query("select apply_app_operation('movement.create',$1,null,$2,null,$3) as result",[
+  {movement_date:'2026-12-07',to_bucket:'日常加減',currency:'TWD',amount:100},
+  '10000000-0000-4000-8000-000000000008',creditEffect,
+])).rows[0].result
+await adjust(relative.id,{delta:25,reason:'另一次相對加項'},'10000000-0000-4000-8000-000000000009')
+await clean.query("select apply_app_operation('movement.delete','{}',$1,$2,null,$3)",[
+  credit.id,'10000000-0000-4000-8000-000000000010',[{...creditEffect[0],delta:'-100'}],
+])
+assert.equal(Number((await clean.query('select amount from cash_accounts where id=$1',[relative.id])).rows[0].amount),1025,
+  'relative adjustments must not be treated as absolute corrections when reversing an older movement')
+await clean.exec("update cash_accounts set archived_at=now() where id='"+debt.id+"'")
+await assert.rejects(adjust(debt.id,{delta:-1,reason:'archived'},'10000000-0000-4000-8000-000000000006'),e=>e.code==='P0002')
+for (const role of ['anon','authenticated']) {
+  await clean.exec('set role '+role)
+  await assert.rejects(adjust(debt.id,payload,adjustOp),e=>e.code==='42501')
+  await clean.exec('reset role')
+}
+assert.ok((await clean.query("select to_regclass('public.balance_adjustments_operation_idx') is not null as ok")).rows[0].ok)
+assert.ok((await clean.query("select to_regclass('public.capital_movements_month_cursor_idx') is not null as ok")).rows[0].ok)
+console.log('PASS: custom cash delta, service-role permissions, replay/stale conflict, audit, cache revision, overpayment rollback, settle, archived/anonymous denial, indexes')
 await clean.close()
 console.log('PASS: generated fresh-database setup creates all tables/RPCs without personal seed assets')

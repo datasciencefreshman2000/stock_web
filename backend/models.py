@@ -93,6 +93,35 @@ class CashCreate(WriteRequest):
     currency: Currency = "TWD"
     amount: float = 0
 
+    @model_validator(mode="after")
+    def validate_custom_entry(self) -> "CashCreate":
+        if self.category in {"負債", "應收款", "自訂資產"}:
+            from services.money import decimal
+            value = decimal(self.amount)
+            if abs(value) > decimal("90071992547409"):
+                raise ValueError("金額太大，請分開記錄。")
+            if len(self.name) > 80 or value != value.quantize(decimal("0.01")):
+                raise ValueError("自訂項目名稱最多 80 個字，金額最多兩位小數。")
+            if (self.category == "負債" and value > 0) or (self.category == "應收款" and value < 0):
+                raise ValueError("負債金額應為負數，應收款金額應為正數。")
+        return self
+
+
+class CashAdjustment(WriteRequest):
+    expected_updated_at: datetime | None = None
+    delta: float = Field(ge=-90071992547409, le=90071992547409)
+    reason: str = Field(min_length=1, max_length=200)
+
+    @model_validator(mode="after")
+    def validate_delta(self) -> "CashAdjustment":
+        from services.money import decimal
+        value = decimal(self.delta)
+        if value == 0 or value != value.quantize(decimal("0.01")):
+            raise ValueError("加減金額不可為零，且最多兩位小數。")
+        if self.expected_updated_at is not None and self.expected_updated_at.tzinfo is None:
+            raise ValueError("餘額版本時間必須包含時區。")
+        return self
+
 
 class ManualInvestmentCreate(WriteRequest):
     name: str = Field(min_length=1)

@@ -6,7 +6,7 @@ export default function MobileCardList({ holdings, account, currency, hideAmount
     <div className="divide-y divide-line">
       {holdings.map((row) => (
         <div key={row.ticker} className={`px-3 py-2 transition-colors ${activeTicker === row.ticker ? 'bg-sky-500/5' : 'hover:bg-sky-500/5'}`}>
-          <button type="button" onClick={() => onToggle(row.ticker)} className="group mb-1 flex min-h-0 w-full items-start justify-between gap-3 rounded-md px-1 py-1 text-left transition hover:-translate-y-0.5 hover:bg-sky-500/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-400/70 active:scale-[0.99]">
+          <button type="button" data-holding-ticker onClick={() => onToggle(row.ticker)} className="group mb-1 flex min-h-0 w-full items-start justify-between gap-3 rounded-md px-1 py-1 text-left transition hover:-translate-y-0.5 hover:bg-sky-500/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-400/70 active:scale-[0.99]">
             <div className="min-w-0">
               <div className="flex min-w-0 items-baseline gap-2">
                 <span className="shrink-0 text-sm font-medium text-white underline-offset-4 group-hover:text-sky-100 group-hover:underline">{row.ticker}</span>

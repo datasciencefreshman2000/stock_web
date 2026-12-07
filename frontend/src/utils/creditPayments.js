@@ -1,7 +1,7 @@
 export const CREDIT_DEBT = '信用卡欠錢'
 export function paymentSources(rows, currency) {
   return rows.filter(row => row.currency === currency && !/欠錢|待收|待還/.test(row.name)
-    && !['負債', '應收款'].includes(row.category))
+    && !['負債', '應收款', '自訂資產'].includes(row.category))
 }
 export function creditPaymentState(rows, draft) {
   const debt = rows.find(row => row.name === CREDIT_DEBT && row.currency === draft.currency)

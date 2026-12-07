@@ -1,5 +1,5 @@
 import { RotateCcw, Save, Trash2 } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 
 import { api } from '../api/client'
 import { usePersistentState } from '../hooks/usePersistentState'
@@ -21,6 +21,7 @@ function parseAmount(value) {
 export default function ManualValueEditor({ investments = [], onSaved }) {
   const { hideAmounts } = usePrivacy()
   const [saving, setSaving] = useState('')
+  const mutationInFlight = useRef(false)
   const [error, setError] = useState('')
   const [drafts, setDrafts] = usePersistentState('investments', {})
   const dirtyIds = useMemo(() => Object.keys(drafts), [drafts])
@@ -53,8 +54,9 @@ export default function ManualValueEditor({ investments = [], onSaved }) {
     update(row, { [key]: value })
   }
 
-  function clearDraft(row) {
+  function clearDraft(row, operationId) {
     setDrafts((current) => {
+      if (operationId && current[row.id]?.operation_id !== operationId) return current
       const next = { ...current }
       delete next[row.id]
       return next
@@ -78,37 +80,53 @@ export default function ManualValueEditor({ investments = [], onSaved }) {
   }
 
   async function saveRow(row) {
-    if (!drafts[row.id]) return
+    if (!drafts[row.id] || mutationInFlight.current) return
+    const payload = payloadFor(row)
+    mutationInFlight.current = true
     setSaving(row.id)
     setError('')
     try {
-      await api.updateInvestment(row.id, payloadFor(row))
-      clearDraft(row)
+      await api.updateInvestment(row.id, payload)
+      clearDraft(row, payload.operation_id)
       await onSaved?.()
     } catch (err) {
       setError(err.message || '儲存失敗')
     } finally {
+      mutationInFlight.current = false
       setSaving('')
     }
   }
 
   async function saveAll() {
+    if (mutationInFlight.current) return
     const rows = investments.filter((row) => drafts[row.id])
     if (!rows.length) return
+    const submitted = rows.map((row) => ({ id: row.id, ...payloadFor(row) }))
+    mutationInFlight.current = true
     setSaving('all')
     setError('')
     try {
-      await api.updateInvestments(rows.map((row) => ({ id: row.id, ...payloadFor(row) })))
-      setDrafts({})
+      await api.updateInvestments(submitted)
+      setDrafts(current => {
+        const next = { ...current }
+        submitted.forEach(row => {
+          if (next[row.id]?.operation_id === row.operation_id) delete next[row.id]
+        })
+        return next
+      })
       await onSaved?.()
     } catch (err) {
       setError(err.message || '儲存失敗')
     } finally {
+      mutationInFlight.current = false
       setSaving('')
     }
   }
 
   async function addInvestment() {
+    if (mutationInFlight.current) return
+    mutationInFlight.current = true
+    setSaving('add')
     setError('')
     try {
       await api.createInvestment({
@@ -122,17 +140,27 @@ export default function ManualValueEditor({ investments = [], onSaved }) {
       await onSaved?.()
     } catch (err) {
       setError(err.message || '新增失敗')
+    } finally {
+      mutationInFlight.current = false
+      setSaving('')
     }
   }
 
   async function removeInvestment(row) {
+    if (mutationInFlight.current) return
     if (!window.confirm(`刪除 ${row.name}？`)) return
+    mutationInFlight.current = true
+    setSaving(row.id)
     setError('')
     try {
       await api.deleteInvestment(row.id)
+      clearDraft(row)
       await onSaved?.()
     } catch (err) {
       setError(err.message || '刪除失敗')
+    } finally {
+      mutationInFlight.current = false
+      setSaving('')
     }
   }
 
@@ -144,7 +172,7 @@ export default function ManualValueEditor({ investments = [], onSaved }) {
           <button
             type="button"
             onClick={saveAll}
-            disabled={!hasChanges || saving === 'all'}
+            disabled={!hasChanges || Boolean(saving)}
             className="inline-flex items-center gap-2 rounded-md border border-emerald-500 bg-emerald-500/15 px-3 py-2 text-sm text-emerald-100 disabled:cursor-not-allowed disabled:opacity-40"
           >
             <Save size={15} />
@@ -153,13 +181,13 @@ export default function ManualValueEditor({ investments = [], onSaved }) {
           <button
             type="button"
             onClick={() => setDrafts({})}
-            disabled={!hasChanges || saving === 'all'}
+            disabled={!hasChanges || Boolean(saving)}
             className="rounded-md border border-line px-3 py-2 text-slate-300 hover:border-sky-500 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
             title="取消未儲存變更"
           >
             <RotateCcw size={15} />
           </button>
-          <button type="button" onClick={addInvestment} className="rounded-md border border-sky-500 bg-sky-500/15 px-3 py-2 text-sm text-sky-100">
+          <button type="button" onClick={addInvestment} disabled={Boolean(saving)} className="rounded-md border border-sky-500 bg-sky-500/15 px-3 py-2 text-sm text-sky-100 disabled:opacity-40">
             新增標的
           </button>
         </div>
@@ -190,6 +218,7 @@ export default function ManualValueEditor({ investments = [], onSaved }) {
                 <button
                   type="button"
                   onClick={() => removeInvestment(row)}
+                  disabled={Boolean(saving)}
                   className="rounded-md border border-line px-3 text-slate-400 hover:border-rose-500 hover:text-rose-300 lg:hidden"
                   title="刪除"
                 >
@@ -259,7 +288,7 @@ export default function ManualValueEditor({ investments = [], onSaved }) {
                     <button
                       type="button"
                       onClick={() => saveRow(row)}
-                      disabled={rowSaving}
+                      disabled={Boolean(saving)}
                       className="rounded-md border border-emerald-500/70 p-2 text-emerald-100 hover:bg-emerald-500/15 disabled:cursor-not-allowed disabled:opacity-40"
                       title="儲存"
                     >
@@ -268,7 +297,7 @@ export default function ManualValueEditor({ investments = [], onSaved }) {
                     <button
                       type="button"
                       onClick={() => clearDraft(row)}
-                      disabled={rowSaving}
+                      disabled={Boolean(saving)}
                       className="rounded-md border border-line p-2 text-slate-400 hover:border-sky-500 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
                       title="取消"
                     >
@@ -279,6 +308,7 @@ export default function ManualValueEditor({ investments = [], onSaved }) {
                 <button
                   type="button"
                   onClick={() => removeInvestment(row)}
+                  disabled={Boolean(saving)}
                   className="hidden rounded-md p-2 text-slate-400 hover:bg-panel hover:text-rose-300 lg:block"
                   title="刪除"
                 >

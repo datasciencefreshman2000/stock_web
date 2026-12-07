@@ -5,19 +5,21 @@
 在 FIFO 走訪時間軸時即時套用。這樣才對得回對帳單。
 """
 
-from database import get_supabase
+from database import fetch_all, get_supabase
 
 
 def list_corporate_actions(symbols: list[str] | None = None) -> dict[str, list[dict]]:
-    query = get_supabase().table("corporate_actions").select("*")
-    if symbols is not None:
-        if not symbols:
-            return {}
-        query = query.in_("symbol", symbols)
-    response = query.order("ex_date").execute()
+    if symbols is not None and not symbols:
+        return {}
+
+    def build():
+        query = get_supabase().table("corporate_actions").select("*")
+        if symbols is not None:
+            query = query.in_("symbol", symbols)
+        return query.order("ex_date").order("id")
 
     grouped: dict[str, list[dict]] = {}
-    for row in response.data or []:
+    for row in fetch_all(build):
         grouped.setdefault(row["symbol"], []).append(row)
     return grouped
 

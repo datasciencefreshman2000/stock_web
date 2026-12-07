@@ -116,9 +116,15 @@ async def snapshot_all(_: dict = Depends(require_auth_or_cron)) -> dict:
     try:
         result = await _refresh_all(refresh_prices=True)
         summary = result["summary"]
-        if not summary.get("valuation_complete", True):
+        accounts = summary.get("accounts") or {}
+        incomplete = [account for account in ACCOUNTS if not accounts.get(account, {}).get("valuation_complete", True)]
+        if not summary.get("valuation_complete", True) or incomplete:
             record_job_run("snapshot", ok=False, error="估值不完整，已略過快照。")
-            return {"ok": False, "skipped": True, "reason": "估值不完整，保留上次有效快照。", "missing_prices": summary.get("missing_prices", [])}
+            missing = [
+                {"account": account, "ticker": ticker}
+                for account in incomplete for ticker in accounts[account].get("missing_prices", [])
+            ]
+            return {"ok": False, "skipped": True, "reason": "估值不完整，保留上次有效快照。", "missing_prices": missing or summary.get("missing_prices", [])}
         snapshot_at = normalize_snapshot_time(datetime.now(timezone.utc))
         snapshot_date_taipei, snapshot_hour_taipei = snapshot_taipei_parts(snapshot_at)
         rows = upsert_snapshots(summary, snapshot_at)

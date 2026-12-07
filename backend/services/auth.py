@@ -36,10 +36,15 @@ def verify_password(password: str, encoded: str) -> bool:
         iterations = int(iterations_raw)
         salt = bytes.fromhex(salt_hex)
         expected = bytes.fromhex(digest_hex)
+        if iterations <= 0 or not salt or len(expected) != hashlib.sha256().digest_size:
+            return False
     except (ValueError, AttributeError):
         return False
 
-    candidate = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, iterations)
+    try:
+        candidate = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, iterations)
+    except (ValueError, OverflowError):
+        return False
     return hmac.compare_digest(candidate, expected)
 
 

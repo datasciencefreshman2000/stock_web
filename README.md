@@ -2,6 +2,8 @@
 
 個人投資組合追蹤系統。前端使用 React + Vite，後端使用 FastAPI，資料存在 Supabase，股價與匯率由 Finnhub 取得。
 
+2026-12-07 全面檢查修正與「欠款與自由加減項目」已完成本機實作。現金頁可新增我欠別人、別人欠我及自訂正負餘額，逐筆加減或結清。既有資料庫需先套用 `supabase/migrations/20261207132838_cash_adjustments_and_query_indexes.sql`，再部署程式；功能與驗證結果見 [本次檢查紀錄](docs/audit_2026-12-07.md)。
+
 2026-10-28 帳務可靠性與操作流程已更新。雙向台幣／美股換匯、修正對照及協調上線方式見 [本次修正說明](docs/fixes_2026-10-28.md)。新程式需要同次套用 `supabase/migrations/20261028100854_reliable_ledger.sql`，不要只部署其中一邊。
 
 ## 專案結構

@@ -52,6 +52,7 @@ export default function TradeForm({ onSubmit, submitting }) {
   const [localError, setLocalError] = useState('')
   const [companyName, setCompanyName] = useState('')
   const [companyLoading, setCompanyLoading] = useState(false)
+  const submitInFlight = useRef(false)
 
   // 鍵盤流程：代號 → Enter → 買賣（←→ 切換）→ Enter → 股數 → Enter → 價格 → Enter → 送出
   const tickerRef = useRef(null)
@@ -184,6 +185,7 @@ export default function TradeForm({ onSubmit, submitting }) {
 
   async function submit(event) {
     event.preventDefault()
+    if (submitting || submitInFlight.current) return
 
     // 先在前端擋掉，不要讓後端回 422 ——
     // 那個錯誤格式是物件陣列，也是紅框顯示 [object Object] 的原因
@@ -206,12 +208,19 @@ export default function TradeForm({ onSubmit, submitting }) {
       fee: isTw ? null : Number(form.fee || 0),
       note: form.note,
     }
-    const ok = await onSubmit(payload)
-    if (ok) {
-      setForm((current) => ({ ...initialForm, account: current.account, date: taipeiDate(), operation_id: crypto.randomUUID() }))
-      setTickerHint('已新增，頁面保留在新增交易。')
-      // 游標回到代號，可以直接打下一筆
-      tickerRef.current?.focus()
+    submitInFlight.current = true
+    try {
+      const ok = await onSubmit(payload)
+      if (ok) {
+        // Preserve any next-trade edits typed while the request was in flight.
+        setForm((current) => current.operation_id === payload.operation_id
+          ? { ...initialForm, account: current.account, date: taipeiDate(), operation_id: crypto.randomUUID() }
+          : current)
+        setTickerHint('已新增，頁面保留在新增交易。')
+        tickerRef.current?.focus()
+      }
+    } finally {
+      submitInFlight.current = false
     }
   }
 

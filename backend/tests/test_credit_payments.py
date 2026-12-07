@@ -69,6 +69,26 @@ def test_receivable_cannot_pay_credit_card(payment):
     with pytest.raises(HTTPException): movements.write_credit_payment(payload)
     assert not calls
 
+
+@pytest.mark.parametrize('category', ['應收款', '負債', '自訂資產'])
+def test_non_cash_category_cannot_pay_credit_card(payment, category):
+    payload, rows, calls = payment
+    rows[0]['category'] = category
+    with pytest.raises(HTTPException) as error:
+        movements.write_credit_payment(payload)
+    assert error.value.status_code == 400
+    assert not calls
+
+
+def test_general_transfer_cannot_bypass_non_cash_source_validation(payment):
+    payload, rows, calls = payment
+    rows[0]['category'] = '自訂資產'
+    movement = dict(from_bucket='國泰現金', to_bucket='信用卡欠錢', currency='TWD', amount=20000, operation_id=OP)
+    with pytest.raises(HTTPException) as error:
+        movements.write_movement('movement.create', movement)
+    assert error.value.status_code == 400
+    assert not calls
+
 def test_successful_retry_replays_without_checking_now_paid_debt(payment,monkeypatch):
     payload,rows,calls=payment
     rows[1]['amount']=0

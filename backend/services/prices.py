@@ -235,7 +235,8 @@ async def fetch_prices_batch(
                 context.stats["failed_symbols"].append(symbol)
             stale = context.db_cache.get(symbol)
             results[ticker] = float(stale["price"]) if stale and stale.get("price") is not None else None
-            if stale is None:
+            context.prices[symbol] = results[ticker]
+            if stale is None or stale.get("price") is None:
                 # 留一筆「試過了、抓不到」的紀錄當退避標記
                 rows.append({
                     "symbol": symbol, "ticker": ticker, "account": account,

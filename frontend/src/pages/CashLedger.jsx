@@ -285,13 +285,13 @@ export default function CashLedger() {
       </div>
 
       <details className="rounded border border-line bg-surface p-3 text-sm">
-        <summary className="cursor-pointer">餘額校正紀錄（{adjustmentsQuery.data?.adjustments?.length || 0} 筆）</summary>
-        <p className="mt-2 text-xs text-slate-400">後續校正已確認的餘額，修改校正前的舊紀錄時會保留。</p>
+        <summary className="cursor-pointer">餘額調整紀錄（{adjustmentsQuery.data?.adjustments?.length || 0} 筆）</summary>
+        <p className="mt-2 text-xs text-slate-400">包含餘額校正與欠款加減。修改舊記帳時，後續已核對的餘額校正會保留；金額加減則繼續累計。</p>
         {adjustmentsQuery.error ? <ErrorBlock error={adjustmentsQuery.error} onRetry={adjustmentsQuery.refetch} /> : null}
         {(adjustmentsQuery.data?.adjustments || []).map(row => <div key={row.id} className="mt-3 border-t border-line pt-2">
           <span>{row.name} · {new Date(row.created_at).toLocaleString('zh-TW')}</span>
           <div>{hideAmounts ? '•••• → ••••' : `${money(row.previous_value, row.currency)} → ${money(row.new_value, row.currency)}`}</div>
-          <div className="text-xs text-slate-400">{row.reason}</div>
+          <div className="text-xs text-slate-400">{row.kind === 'cash_delta' ? '金額加減' : '餘額校正'} · {row.reason}</div>
         </div>)}
       </details>
 

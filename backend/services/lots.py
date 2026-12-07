@@ -12,6 +12,7 @@ from services.fifo import EPSILON, SPLIT_ACTIONS, action_sort_key, trade_sort_ke
 from services.constants import ETF_LIST, TW_ACCOUNTS
 from services.fees import calc_tw_fee, calc_tw_tax
 from services.dates import today
+from collections import deque
 
 
 def _new_row(trade: dict, qty: float, price: float) -> dict:
@@ -47,7 +48,7 @@ def build_buy_lot_details(
     etf = (ticker in ETF_LIST) if is_etf is None else is_etf
 
     rows: list[dict] = []
-    lots: list[dict] = []  # [{row, remaining_qty}]
+    lots: deque[dict] = deque()  # [{row, remaining_qty}]
     unmatched_sell_balance = 0.0
 
     cutoff = today()
@@ -121,7 +122,7 @@ def build_buy_lot_details(
                 lot["remaining_qty"] -= qty
                 remaining -= qty
                 if lot["remaining_qty"] <= EPSILON:
-                    lots.pop(0)
+                    lots.popleft()
 
             if remaining > EPSILON:
                 unmatched_sell_balance += remaining

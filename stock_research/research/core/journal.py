@@ -100,6 +100,17 @@ class ResearchLog:
         variants = [Variant(**v) for v in data.pop("variants", [])]
         return cls(**data, variants=variants)
 
+    @classmethod
+    def resume(cls, study: str, directory: Path | None = None, **metadata) -> "ResearchLog":
+        """Continue a study without resetting its trial count or OOS flag."""
+        try:
+            log = cls.load(study, directory)
+        except FileNotFoundError:
+            return cls(study=study, **metadata)
+        if "in_sample_end" in metadata and log.in_sample_end != metadata["in_sample_end"]:
+            raise ValueError("既有研究的樣本內／外分界不可變更；請使用新的 study 名稱。")
+        return log
+
     def summary(self) -> str:
         best = self.best()
         lines = [

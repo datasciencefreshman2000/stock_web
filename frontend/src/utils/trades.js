@@ -1,4 +1,5 @@
-import { ACCOUNTS } from '../constants'
+import { ACCOUNTS } from '../constants.js'
+import { taipeiDate } from './dates.js'
 
 export const COMBINED_HISTORY_ACCOUNT = '__combined__'
 export const MASKED_VALUE = '••••'
@@ -11,24 +12,26 @@ export const HISTORY_ACCOUNT_OPTIONS = [
 ]
 
 export function dateValue(date) {
-  const offset = date.getTimezoneOffset()
-  return new Date(date.getTime() - offset * 60 * 1000).toISOString().slice(0, 10)
+  return taipeiDate(date)
 }
 
-export function rangeFilters(type) {
+export function rangeFilters(type, now = new Date()) {
   if (type === 'all') return { start_date: '', end_date: '' }
-  const end = new Date()
-  const start = new Date()
-  if (type === '1d') start.setDate(end.getDate())
-  if (type === '7d') start.setDate(end.getDate() - 6)
-  if (type === '1m') start.setMonth(end.getMonth() - 1)
-  if (type === '3m') start.setMonth(end.getMonth() - 3)
-  if (type === '1y') start.setFullYear(end.getFullYear() - 1)
-  if (type === 'ytd') {
-    start.setMonth(0)
-    start.setDate(1)
+  // Work with Taipei calendar days in UTC so browser timezone and DST cannot
+  // move the range. Clamp month ends: March 31 minus one month is February 28.
+  const end = taipeiDate(now)
+  const start = new Date(`${end}T00:00:00Z`)
+  if (type === '7d') start.setUTCDate(start.getUTCDate() - 6)
+  const months = { '1m': 1, '3m': 3, '1y': 12 }[type]
+  if (months) {
+    const day = start.getUTCDate()
+    start.setUTCDate(1)
+    start.setUTCMonth(start.getUTCMonth() - months)
+    const lastDay = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 1, 0)).getUTCDate()
+    start.setUTCDate(Math.min(day, lastDay))
   }
-  return { start_date: dateValue(start), end_date: dateValue(end) }
+  if (type === 'ytd') start.setUTCMonth(0, 1)
+  return { start_date: start.toISOString().slice(0, 10), end_date: end }
 }
 
 export function tradeQty(trade) {

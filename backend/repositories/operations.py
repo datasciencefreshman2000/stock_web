@@ -20,12 +20,24 @@ def atomic_write(action: str, payload: dict | None = None, *, record_id: str | N
                  effects: list[dict] | None = None) -> dict:
     data = dict(payload or {})
     op_id = operation_id or str(data.pop("operation_id", None) or uuid4())
+    return call_money_rpc("apply_app_operation", {
+        "p_action": action, "p_payload": data, "p_record_id": record_id,
+        "p_operation_id": op_id, "p_expected_revision": revision,
+        "p_effects": effects or [],
+    })
+
+
+def adjust_cash(record_id: str, payload: dict) -> dict:
+    data = dict(payload)
+    op_id = str(data.pop("operation_id"))
+    return call_money_rpc("apply_cash_adjustment", {
+        "p_record_id": record_id, "p_payload": data, "p_operation_id": op_id,
+    })
+
+
+def call_money_rpc(name: str, params: dict) -> dict:
     try:
-        response = get_supabase().rpc("apply_app_operation", {
-            "p_action": action, "p_payload": data, "p_record_id": record_id,
-            "p_operation_id": op_id, "p_expected_revision": revision,
-            "p_effects": effects or [],
-        }).execute()
+        response = get_supabase().rpc(name, params).execute()
     except Exception as exc:
         code = str(getattr(exc, "code", ""))
         if code == "P0002":
