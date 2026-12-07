@@ -158,7 +158,7 @@ def _resume_point(
     # Older database checkpoints omit dividend income. Replaying only events
     # after the checkpoint would silently lose every earlier cash dividend.
     payload = checkpoint.get("lots_payload") or checkpoint
-    if "dividend_income" not in payload and any(
+    if payload.get("dividend_income") is None and any(
         action.get("action_type") == "cash_dividend"
         and str(action.get("ex_date") or "") <= as_of
         for action in actions
@@ -178,7 +178,7 @@ def _resume_point(
 
 def settle_account(account: str, trades: list[dict], as_of_date: str, revision: int) -> int:
     """把該帳戶結算到 as_of_date，寫入 checkpoint。回傳寫入筆數。"""
-    from repositories.fifo_checkpoints import list_latest_checkpoints, prune_checkpoints, upsert_checkpoints
+    from repositories.fifo_checkpoints import list_latest_checkpoints, upsert_checkpoints
 
     tickers = sorted({trade["ticker"] for trade in trades})
     if not tickers:
@@ -200,8 +200,7 @@ def settle_account(account: str, trades: list[dict], as_of_date: str, revision: 
         for ticker, result in results.items()
     ]
     upsert_checkpoints(rows, revision)
-    for ticker in results:
-        prune_checkpoints(account, ticker)
+    # Retention is applied in the same RPC transaction as the checkpoint write.
     return len(rows)
 
 
@@ -218,7 +217,8 @@ def invalidate_for_trade(trade: dict | None) -> None:
     invalidate_from(account, str(ticker).strip().upper(), trade_date_key(trade))
 
 
-def should_settle(last_run_at: str | None, latest_change_at: str | None, now: datetime | None = None) -> bool:
+def should_settle(last_run_at: str | None, latest_change_at: str | None, now: datetime | None = None,
+                  last_checkpoint_date: str | None = None, boundary_date: str | None = None) -> bool:
     """距離上次結算已滿間隔，且期間內確實有交易異動時才結算。"""
     settings = get_settings()
     current = now or datetime.now(timezone.utc)
@@ -235,7 +235,9 @@ def should_settle(last_run_at: str | None, latest_change_at: str | None, now: da
         return False
 
     changed_at = _parse(latest_change_at)
-    return changed_at is None or changed_at > last_run
+    return changed_at is None or changed_at > last_run or bool(
+        boundary_date and (not last_checkpoint_date or last_checkpoint_date < boundary_date)
+    )
 
 
 def _parse(value: str | None) -> datetime | None:

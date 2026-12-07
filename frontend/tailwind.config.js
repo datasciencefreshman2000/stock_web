@@ -6,9 +6,9 @@ export default {
   theme: {
     extend: {
       colors: {
-        surface: '#111827',
-        panel: '#172033',
-        line: '#253044',
+        surface: 'var(--vault-surface)',
+        panel: 'var(--vault-panel)',
+        line: 'var(--vault-line)',
       },
     },
   },

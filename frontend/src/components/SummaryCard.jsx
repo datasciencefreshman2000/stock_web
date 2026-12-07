@@ -11,7 +11,7 @@ export default function SummaryCard({ label, value, accent, countTo = null, curr
 
   return (
     <div
-      className={`soft-pop min-w-0 rounded-md border transition duration-150 hover:-translate-y-0.5 hover:border-sky-500/60 ${
+      className={`min-w-0 rounded-xl border transition duration-150 hover:border-sky-500/60 ${
         hero
           ? 'summary-hero-card grid min-h-[8.75rem] place-items-center border-sky-500/50 bg-panel p-5 text-center shadow-sm shadow-sky-950/30 sm:min-h-[9.5rem] lg:min-h-[10.5rem]'
           : `border-line bg-surface ${compact ? 'p-2.5 sm:p-4' : 'p-3 sm:p-4'}`

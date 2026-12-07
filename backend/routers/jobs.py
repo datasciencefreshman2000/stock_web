@@ -96,6 +96,10 @@ async def _refresh_all(refresh_prices: bool) -> dict:
 @router.post("/refresh")
 async def refresh_all(_: dict = Depends(require_auth_or_cron)) -> dict:
     try:
+        fifo_status = settle_fifo(_=_)
+    except Exception:
+        fifo_status = {"ok": False, "reason": "FIFO 結算失敗，請查看排程狀態。"}
+    try:
         result = await _refresh_all(refresh_prices=True)
     except Exception as exc:
         record_job_run("refresh", ok=False, error=f"{type(exc).__name__}: {exc}")
@@ -105,6 +109,7 @@ async def refresh_all(_: dict = Depends(require_auth_or_cron)) -> dict:
     return {
         "ok": True,
         "degraded": not result["summary"].get("valuation_complete", True) or bool(result["summary"].get("price_status", {}).get("failed")),
+        "fifo": fifo_status,
         "price_status": result["summary"].get("price_status"),
         "summary_cached_at": result["summary"].get("summary_cached_at"),
         "portfolios": result["portfolios"],
@@ -113,6 +118,11 @@ async def refresh_all(_: dict = Depends(require_auth_or_cron)) -> dict:
 
 @router.post("/snapshot")
 async def snapshot_all(_: dict = Depends(require_auth_or_cron)) -> dict:
+    # Independent of quote availability. Await so serverless cannot freeze it.
+    try:
+        fifo_status = settle_fifo(_=_)
+    except Exception:
+        fifo_status = {"ok": False, "reason": "FIFO 結算失敗，請查看排程狀態。"}
     try:
         result = await _refresh_all(refresh_prices=True)
         summary = result["summary"]
@@ -141,6 +151,7 @@ async def snapshot_all(_: dict = Depends(require_auth_or_cron)) -> dict:
         "snapshot_date_taipei": snapshot_date_taipei,
         "snapshot_hour_taipei": snapshot_hour_taipei,
         "rows": len(rows),
+        "fifo": fifo_status,
         "summary_cached_at": summary.get("summary_cached_at"),
     }
 
@@ -152,7 +163,10 @@ def settle_fifo(force: bool = False, _: dict = Depends(require_auth_or_cron)) ->
     last_run_at = (last_run or {}).get("last_ok_at")
     latest_change = latest_trade_change_at()
 
-    if not force and not should_settle(last_run_at, latest_change):
+    as_of_date = checkpoint_boundary()
+    last_date = ((last_run or {}).get("payload") or {}).get("as_of_date")
+    if not force and not should_settle(last_run_at, latest_change,
+                                      last_checkpoint_date=last_date, boundary_date=as_of_date):
         return {
             "ok": True,
             "skipped": True,
@@ -161,7 +175,6 @@ def settle_fifo(force: bool = False, _: dict = Depends(require_auth_or_cron)) ->
             "latest_trade_change_at": latest_change,
         }
 
-    as_of_date = checkpoint_boundary()
     written: dict[str, int] = {}
     try:
         revision = get_data_revision()

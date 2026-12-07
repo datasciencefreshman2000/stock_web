@@ -55,7 +55,7 @@ def test_checkpoint_preserves_cash_dividends_and_accepts_legacy_rows():
     full = analyze_account("美股", trades, actions_by_symbol=actions)["AAA"]
     prior = analyze_account("美股", trades, actions_by_symbol=actions, up_to="2026-03-31")["AAA"]
     checkpoint = _state_to_checkpoint("美股", "AAA", "2026-03-31", prior["_state"])
-    for row in (checkpoint, {key: value for key, value in checkpoint.items() if key != "dividend_income"}):
+    for row in (checkpoint, {**checkpoint, 'dividend_income': None}, {key: value for key, value in checkpoint.items() if key != "dividend_income"}):
         resumed = analyze_account("美股", trades, checkpoints={"AAA": row}, actions_by_symbol=actions)["AAA"]
         assert resumed["dividend_income"] == full["dividend_income"] == 44
         assert resumed["total_cost"] == pytest.approx(full["total_cost"])

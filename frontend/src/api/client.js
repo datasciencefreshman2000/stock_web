@@ -155,6 +155,7 @@ export const api = {
 
   // --- 讀取（一律只讀快取）---
   getSummary: () => request('/summary'),
+  getDashboardHistory: (account, days) => request(`/dashboard/history?account=${encodeURIComponent(account)}&days=${days}`),
   getPortfolio: (account) => request(`/portfolio/${encodeURIComponent(account)}`),
   // 每筆買單被賣掉多少、賣出均價 —— FIFO 由後端算，含分割調整
   getBuyLots: (account, ticker) =>

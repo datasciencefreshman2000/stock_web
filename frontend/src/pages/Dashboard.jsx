@@ -1,359 +1,102 @@
 import { Suspense, lazy, useState } from 'react'
-import { RefreshCw } from 'lucide-react'
+import { ArrowDown, ArrowUp, ArrowUpRight, Check, Eye, EyeOff, LayoutGrid, Plus, RefreshCw, RotateCcw, Settings2, Trash2, Wallet } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import ValuationNotice from '../components/ValuationNotice'
-
-// 圓餅圖背後是 recharts，體積不小。數字才是你進站要看的東西，
-// 圖表晚一點到沒關係 —— 分開載入可以讓上面的金額先出現。
-const AssetPieChart = lazy(() => import('../components/AssetPieChart'))
 import CashRatioSection from '../components/dashboard/CashRatioSection'
 import PriceStatus from '../components/PriceStatus'
 import { ErrorBlock, LoadingBlock } from '../components/StateBlock'
-import SummaryCard from '../components/SummaryCard'
-import { maskAmount, usePrivacy } from '../context/PrivacyContext'
+import { usePrivacy } from '../context/PrivacyContext'
 import { useRefreshAll, useSummaryQuery } from '../hooks/queries'
-import { useMediaQuery } from '../hooks/useMediaQuery'
-import {
-  investmentCashTwd,
-  investmentCostTwd,
-  investmentPnlTwd,
-  investmentTotalTwd,
-  investmentValueTwd,
-} from '../utils/investments'
+import { useDashboardPreferences } from '../hooks/useDashboardPreferences'
+import { currentPoint, METRICS, moveWidget, SECTIONS } from '../utils/dashboard'
 import { money, percent, pnlClass } from '../utils/format'
-import { formatStamp, freshnessClass, freshnessLabel } from '../utils/freshness'
+import { formatStamp, freshnessLabel } from '../utils/freshness'
+const TrendChart = lazy(() => import('../components/dashboard/TrendChart'))
+const AssetPieChart = lazy(() => import('../components/AssetPieChart'))
 
 export default function Dashboard() {
-  const desktopCharts = useMediaQuery('(min-width: 1024px)')
-  const [selectedInvestmentGroup, setSelectedInvestmentGroup] = useState(null)
-  const [summaryExpanded, setSummaryExpanded] = useState(true)
+  const [preferences, setPreferences] = useDashboardPreferences()
+  const [editing, setEditing] = useState(false)
+  const [newType, setNewType] = useState('trend')
   const { hideAmounts } = usePrivacy()
-  const { data, error, isLoading: loading } = useSummaryQuery()
-
-  // 刷新是同步的：等後端抓完價、重算完，快取失效後畫面自動重讀
-  const { refreshing: refreshInBackground, refreshNow, error: refreshError } = useRefreshAll()
-
-  const today = new Intl.DateTimeFormat('zh-TW', {
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    weekday: 'short',
-  }).format(new Date())
-  const cachedAt = data?.price_status?.oldest_quote_at || data?.price_status?.finished_at
-  const summaryTime = cachedAt ? formatStamp(cachedAt) : null
-  const summaryAge = cachedAt ? freshnessLabel(cachedAt) : null
-
-  if (loading && !data) return <LoadingBlock label="正在讀取總覽資料" />
-  if (error && !data) return <ErrorBlock error={error} />
-
-  const accounts = data.accounts || {}
-  const ownAccountNames = ['台股', '美股']
-  const externalAccountNames = ['爸媽美股']
-  const ownAccounts = Object.fromEntries(Object.entries(accounts).filter(([name]) => ownAccountNames.includes(name)))
-  const externalAccounts = Object.fromEntries(Object.entries(accounts).filter(([name]) => externalAccountNames.includes(name)))
-  const stockRows = Object.entries(ownAccounts).map(([name, row]) => ({
-    name,
-    value: row.market_value_twd || 0,
-  }))
-  const investments = data.investments || []
-  const investmentTotal = data.investment_total || 0
-  const manualInvestmentCashTotal = data.manual_investment_cash_total || 0
-  const investmentsByType = investments.reduce((acc, row) => {
-    const key = ['台股','美股','其他'].includes(row.asset_type) ? row.asset_type : '其他'
-    acc[key] = (acc[key] || 0) + investmentValueTwd(row)
-    return acc
-  }, {})
-  const ownCashTotal = data.cash?.own_twd_equivalent ?? data.cash?.twd_equivalent ?? 0
-  const ownStockTotal = stockRows.reduce((sum, row) => sum + row.value, 0)
-  const ownInvestmentTotal = ownStockTotal + investmentTotal
-  const investmentCashTotal = manualInvestmentCashTotal + Object.values(ownAccounts).reduce(
-    (sum, row) => sum + Number(row.inferred_cash_twd || 0),
-    0,
-  )
-  const chartData = ['台股', '美股', '其他']
-    .map((name) => ({
-      name,
-      value: (ownAccounts[name]?.market_value_twd || 0) + (investmentsByType[name] || 0),
-    }))
-    .filter((row) => row.value > 0)
-  const investmentDetails = selectedInvestmentGroup
-    ? [
-    selectedInvestmentGroup === '台股' && ownAccounts.台股
-      ? { name: '自選台股', value: ownAccounts.台股.market_value_twd || 0 }
-      : null,
-    selectedInvestmentGroup === '美股' && ownAccounts.美股
-      ? { name: '自選美股', value: ownAccounts.美股.market_value_twd || 0 }
-      : null,
-    ...investments
-      .filter((row) => (row.asset_type || '其他') === selectedInvestmentGroup)
-      .map((row) => ({ name: row.name, value: investmentValueTwd(row) })),
-  ].filter(Boolean)
-    : []
-  const investmentChartRows = selectedInvestmentGroup ? investmentDetails : chartData
-  const cashAssetChart = [
-    { name: '投資', value: ownInvestmentTotal },
-    { name: '投資內現金', value: investmentCashTotal },
-  ]
-  const totalChart = [
-    { name: '投資', value: ownInvestmentTotal + investmentCashTotal },
-    { name: '現金', value: ownCashTotal },
-  ]
-  const investmentPnlTotal = investments.reduce((sum, row) => sum + investmentPnlTwd(row), 0)
-  const investmentCostTotal = investments.reduce((sum, row) => sum + investmentCostTwd(row), 0)
-  const totalRealized = Object.values(ownAccounts).reduce((sum, row) => sum + (row.realized_pnl_twd || 0), 0)
-  const totalUnrealized = data.valuation_complete === false ? null :
-    Object.values(ownAccounts).reduce((sum, row) => sum + (row.unrealized_pnl_twd || 0), 0) + investmentPnlTotal
-  const ownInvestedTotal =
-    Object.values(ownAccounts).reduce((sum, row) => sum + Number(row.invested_twd ?? row.cost_twd ?? 0), 0) +
-    investmentCostTotal
-  const totalAssets = data.valuation_complete === false ? null : (data.own_total_assets ?? data.total_assets)
-  const summaryCards = [
-    { key: 'total-assets', label: '總資產', value: money(totalAssets), countTo: totalAssets },
-    { key: 'investment-value', label: '投資市值', value: money(data.valuation_complete === false ? null : ownInvestmentTotal), countTo: data.valuation_complete === false ? null : ownInvestmentTotal },
-    { key: 'cash', label: '現金淨額（含應收／負債）', value: money(ownCashTotal), countTo: ownCashTotal },
-    { key: 'investment-cash', label: '投資用現金', value: money(investmentCashTotal), countTo: investmentCashTotal },
-  ]
-  const toggleSummary = () => {
-    setSummaryExpanded((expanded) => !expanded)
+  const query = useSummaryQuery()
+  const { refreshing, refreshNow, error: refreshError } = useRefreshAll()
+  const data = query.data
+  const show = value => hideAmounts ? '••••' : money(value)
+  function patchWidget(id, patch) {
+    setPreferences(p => ({ ...p, widgets: p.widgets.map(w => w.id === id ? { ...w, ...patch } : w) }))
   }
-
-  const pieCharts = [
-    {
-      key: 'total',
-      title: '總資產分布',
-      data: totalChart,
-    },
-    {
-      key: 'investment',
-      title: selectedInvestmentGroup ? `${selectedInvestmentGroup}投資組成` : '投資資產分布',
-      data: investmentChartRows,
-      onItemClick: selectedInvestmentGroup ? undefined : setSelectedInvestmentGroup,
-      headerAction: selectedInvestmentGroup ? (
-        <button
-          type="button"
-          onClick={() => setSelectedInvestmentGroup(null)}
-          className="rounded-md border border-line px-2.5 py-1 text-xs text-slate-300 hover:border-sky-500 hover:text-white"
-        >
-          返回分布
-        </button>
-      ) : null,
-    },
-    {
-      key: 'cash',
-      title: '投資內現金與資產比例',
-      data: cashAssetChart,
-    },
+  function addWidget() {
+    setPreferences(p => ({ ...p, widgets: [...p.widgets, { id: crypto.randomUUID(), type: newType, width: newType === 'trend' ? 'full' : 'half', metric: 'total_assets', days: 90, account: '__overall__' }] }))
+  }
+  if (query.isLoading && !data) return <LoadingBlock label="正在整理你的資產全景" />
+  if (!data) return <ErrorBlock error={query.error || new Error('目前沒有可用的資產資料')} onRetry={query.refetch} />
+  const own = ['台股', '美股']
+  const current = currentPoint(data)
+  const accounts = data.accounts || {}
+  const investments = data.investments || []
+  const updated = data.summary_cached_at || data.price_status?.finished_at
+  const allocations = [
+    ...own.map(name => ({ name, value: Number(accounts[name]?.market_value_twd || 0) })),
+    { name: '其他投資', value: Number(data.investment_total || 0) },
+    { name: '投資內現金', value: own.reduce((s, name) => s + Number(accounts[name]?.inferred_cash_twd || 0), 0) + Number(data.manual_investment_cash_total || 0) },
+    { name: '現金淨額', value: Number(data.cash?.own_twd_equivalent ?? data.cash?.twd_equivalent ?? 0) },
   ]
-
-  return (
-    <div className="grid gap-5">
-      {/* Header */}
-      <header>
-        {summaryTime ? (
-          <div className="flex justify-end">
-            <div className="max-w-[13rem] text-right text-xs leading-tight">
-              <span className={freshnessClass(cachedAt)}>{summaryAge}</span>
-              <span className="ml-1.5 text-slate-500">{summaryTime}</span>
-            </div>
-          </div>
-        ) : null}
-        <div className={`${summaryTime ? 'mt-1.5' : ''} flex items-center gap-2`}>
-          <p className="flex-1 text-xs text-slate-400">
-            {today} · USD/TWD {Number(data.usd_rate || 0).toFixed(2)}
-          </p>
-          <button
-            type="button"
-            onClick={refreshNow}
-            aria-label="刷新股價"
-            disabled={loading || refreshInBackground}
-            className={`flex items-center gap-1.5 rounded-md border border-sky-500 bg-sky-500/15 px-3 py-2 text-sm font-medium text-sky-100 transition active:scale-[0.99] disabled:opacity-70 ${loading || refreshInBackground ? 'submit-pulse' : 'hover:bg-sky-500/20'}`}
-          >
-            <RefreshCw size={14} className={loading || refreshInBackground ? 'animate-spin' : ''} />
-            <span className="hidden sm:inline">{refreshInBackground ? '更新中…' : '刷新股價'}</span>
-          </button>
+  function accountRows(names, external = false) {
+    return <div className="divide-y divide-line">{names.map(name => {
+      const row = accounts[name]
+      if (!row) return null
+      const point = currentPoint(data, name)
+      return <Link key={name} to={`/holdings?account=${encodeURIComponent(name)}`} className="vault-account-row group">
+        <div className="flex items-center gap-3"><span className="vault-account-icon">{name === '台股' ? 'TW' : external ? 'F' : 'US'}</span><span><span className="block text-sm font-medium text-slate-100">{name}</span><span className="mt-1 block text-xs text-slate-500">{external ? '代管資產 · 不列入我的總資產' : `投資淨投入 ${show(row.invested_twd)}`}</span></span></div>
+        <div className="flex items-center gap-3"><div className="text-right"><div className="font-medium tabular-nums">{show(point?.total_assets)}</div><div className={`mt-1 text-xs tabular-nums ${pnlClass(point?.roi)}`}>{percent(point?.roi)}</div></div><ArrowUpRight size={16} className="text-slate-600 transition group-hover:text-teal-300" /></div>
+      </Link>
+    })}</div>
+  }
+  function renderWidget(widget) {
+    switch (widget.type) {
+      case 'overview': return <div className="vault-overview">
+        <div className="vault-hero"><div className="flex items-center gap-2 text-sm text-slate-400"><Wallet size={16} />我的總資產<span className="vault-badge">TWD</span></div>
+          <div className="mt-5 break-words text-4xl font-semibold tracking-tight text-white sm:text-5xl lg:text-6xl">{show(current?.total_assets)}</div>
+          <div className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-xs text-slate-400"><span>投資報酬 <span className={pnlClass(current?.roi)}>{percent(current?.roi)}</span></span><span>USD / TWD {Number(data.usd_rate || 0).toFixed(2)}</span><span>不含代管資產</span></div>
         </div>
-      </header>
-
-      {refreshError ? <ErrorBlock error={refreshError} onRetry={refreshNow} /> : null}
-      <ValuationNotice data={data} />
-      {/* 摘要卡片：點擊可在總資產大卡與四格摘要間切換 */}
-      <section>
-        {!summaryExpanded ? (
-          <button
-            type="button"
-            onClick={toggleSummary}
-            className="summary-single-enter relative block w-full text-left transition active:scale-[0.99]"
-            aria-expanded={summaryExpanded}
-          >
-            <SummaryCard hero label="總資產" value={money(totalAssets)} countTo={totalAssets} />
-          </button>
-        ) : null}
-        <div className={`${summaryExpanded ? 'summary-grid-enter grid' : 'hidden'} grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3`}>
-          {summaryCards.map((card) => (
-            <button
-              key={card.key}
-              type="button"
-              onClick={toggleSummary}
-              className="relative text-left transition active:scale-[0.99]"
-              aria-label="收合資產摘要"
-              aria-expanded={summaryExpanded}
-            >
-              <SummaryCard compact label={card.label} value={card.value} countTo={card.countTo} />
-            </button>
-          ))}
-        </div>
+        {preferences.cards.length ? <div className="vault-metric-grid">{preferences.cards.map(key => <div key={key} className="vault-metric"><div className="text-xs text-slate-500">{METRICS[key].label}</div><div className={`mt-2 break-words text-xl font-semibold tabular-nums ${['pnl', 'roi'].includes(key) ? pnlClass(current?.[key]) : 'text-slate-100'}`}>{METRICS[key].percent ? percent(current?.[key]) : show(current?.[key])}</div></div>)}</div> : null}
+      </div>
+      case 'trend': return <TrendChart widget={widget} summary={data} onChange={patch => patchWidget(widget.id, patch)} />
+      case 'allocation': return <div className="vault-widget-body">{current && allocations.every(a => a.value >= 0) ? <AssetPieChart data={allocations} title="我的資產組成" compact /> : <p className="py-8 text-sm leading-6 text-slate-400">目前有負餘額或估值不完整，圓餅比例暫不顯示。可在現金頁查看應收款與負債。</p>}</div>
+      case 'accounts': return accountRows(own)
+      case 'external': return accountRows(['爸媽美股'], true)
+      case 'investments': return <div className="divide-y divide-line">{investments.length ? investments.map(row => {
+        const total = Number(row.value || 0) + Number(row.cash_amount || 0), pnl = total - Number(row.cost || 0)
+        return <div key={row.id} className="vault-account-row"><div><div className="text-sm font-medium">{row.name}</div><div className="mt-1 text-xs text-slate-500">{row.asset_type || '其他'} · {row.currency || 'TWD'}</div></div><div className="text-right"><div className="text-sm tabular-nums">{hideAmounts ? '••••' : money(total, row.currency || 'TWD')}</div><div className={`mt-1 text-xs ${pnlClass(pnl)}`}>{percent(row.cost > 0 ? pnl / row.cost : null)}</div></div></div>
+      }) : <p className="vault-widget-body py-8 text-sm text-slate-500">尚未新增其他投資。</p>}<Link className="vault-text-link" to="/holdings">管理投資 <ArrowUpRight size={14} /></Link></div>
+      case 'pnl': return <div className="vault-widget-body grid gap-5 sm:grid-cols-2">{[['已實現損益', current?.realized_pnl], ['未實現損益', current?.unrealized_pnl]].map(([label, value]) => <div key={label}><div className="text-xs text-slate-500">{label}</div><div className={`mt-3 text-2xl font-semibold tabular-nums ${pnlClass(value)}`}>{show(value)}</div></div>)}<p className="text-xs leading-5 text-slate-500 sm:col-span-2">投資帳務的已實現與未實現損益；不把新增收入或借款視為投資獲利。</p></div>
+      case 'cashRatio': return <div className="vault-widget-body"><CashRatioSection accounts={accounts} hideAmounts={hideAmounts} /></div>
+      case 'quotes': return <div className="vault-widget-body"><PriceStatus status={data.price_status} /></div>
+      default: return null
+    }
+  }
+  return <div className="vault-dashboard">
+    <header className="vault-dashboard-header"><div><p className="vault-eyebrow">資產・投資・生活</p><h1 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">我的資產全景</h1><p className="mt-2 text-xs text-slate-500">{updated ? `${freshnessLabel(updated)} · ${formatStamp(updated)}` : '從每一筆紀錄，看見長期變化'}</p></div>
+      <div className="flex shrink-0 gap-2"><button type="button" className={`vault-button ${editing ? 'vault-button-primary' : ''}`} onClick={() => setEditing(!editing)} aria-expanded={editing}><Settings2 size={16} /><span>{editing ? '完成編輯' : '自訂首頁'}</span></button><button type="button" className="vault-button" aria-label="更新資產與股價" disabled={refreshing || query.isFetching} onClick={refreshNow}><RefreshCw size={16} className={refreshing ? 'animate-spin' : ''} /><span className="hidden sm:inline">{refreshing ? '更新中' : '更新'}</span></button></div>
+    </header>
+    {refreshError ? <ErrorBlock error={refreshError} onRetry={refreshNow} /> : null}
+    {query.error && data ? <ErrorBlock error={query.error} onRetry={query.refetch} /> : null}
+    <ValuationNotice data={data} />
+    {editing ? <section className="vault-customizer" data-page-keys="off" data-swipe-nav="off">
+      <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="flex items-center gap-2 font-medium"><LayoutGrid size={17} />打造你的首頁</h2><p className="mt-1 text-xs leading-5 text-slate-400">區塊可調整順序、寬度及顯示狀態。設定自動保存在這個瀏覽器。</p></div><button className="vault-button" type="button" onClick={() => { if (window.confirm('恢復預設首頁配置與外觀？')) setPreferences({}) }}><RotateCcw size={14} />恢復預設</button></div>
+      <div className="mt-5 grid gap-4 sm:grid-cols-3"><label className="grid gap-2 text-xs text-slate-400">外觀<select className="vault-select" value={preferences.theme} onChange={e => setPreferences(p => ({ ...p, theme: e.target.value }))}><option value="navy">午夜深藍</option><option value="graphite">霧黑石墨</option></select></label><label className="grid gap-2 text-xs text-slate-400">主題色<select className="vault-select" value={preferences.accent} onChange={e => setPreferences(p => ({ ...p, accent: e.target.value }))}><option value="teal">青綠</option><option value="blue">晴空藍</option><option value="violet">紫羅蘭</option></select></label><label className="flex items-center gap-3 self-end text-sm"><input type="checkbox" checked={preferences.compact} onChange={e => setPreferences(p => ({ ...p, compact: e.target.checked }))} />精簡間距</label></div>
+      <fieldset className="mt-5"><legend className="text-xs text-slate-400">摘要卡片</legend><div className="mt-3 flex flex-wrap gap-3">{Object.entries(METRICS).map(([key, metric]) => <label key={key} className="vault-check"><input type="checkbox" checked={preferences.cards.includes(key)} onChange={e => setPreferences(p => ({ ...p, cards: e.target.checked ? [...p.cards, key] : p.cards.filter(k => k !== key) }))} />{metric.label}</label>)}</div></fieldset>
+      <div className="mt-5 flex flex-wrap gap-2"><select className="vault-select flex-1 sm:flex-none" aria-label="新增區塊類型" value={newType} onChange={e => setNewType(e.target.value)}>{Object.entries(SECTIONS).map(([key, title]) => <option key={key} value={key}>{title}</option>)}</select><button type="button" className="vault-button vault-button-primary" disabled={preferences.widgets.length >= 24} onClick={addWidget}><Plus size={16} />新增區塊</button><span className="self-center text-xs text-slate-500">最多 24 個；可放多張不同指標的趨勢圖。</span></div>
+    </section> : null}
+    {!preferences.widgets.some(w => !w.hidden) && !editing ? <div className="vault-empty"><LayoutGrid size={30} /><h2>留一點空間，給你最在意的數字</h2><p>點「自訂首頁」加入想看的區塊。</p><button type="button" className="vault-button vault-button-primary" onClick={() => setEditing(true)}>開始配置</button></div> : null}
+    <div className="vault-widget-grid">{preferences.widgets.map((widget, index) => {
+      if (widget.hidden && !editing) return null
+      return <section key={widget.id} className={`vault-widget ${widget.type === 'overview' ? 'vault-widget-overview' : ''} ${widget.width === 'half' ? 'vault-widget-half' : ''} ${widget.hidden ? 'vault-widget-hidden' : ''}`} aria-label={SECTIONS[widget.type]}>
+        {(widget.type !== 'overview' && widget.type !== 'trend') || editing ? <div className="vault-widget-heading"><h2 className="min-w-0 text-sm font-medium">{SECTIONS[widget.type]}</h2>{editing ? <div className="vault-widget-actions"><button type="button" aria-label={`${SECTIONS[widget.type]}往上移`} disabled={index === 0} onClick={() => setPreferences(p => ({ ...p, widgets: moveWidget(p.widgets, widget.id, -1) }))}><ArrowUp size={14} /></button><button type="button" aria-label={`${SECTIONS[widget.type]}往下移`} disabled={index === preferences.widgets.length - 1} onClick={() => setPreferences(p => ({ ...p, widgets: moveWidget(p.widgets, widget.id, 1) }))}><ArrowDown size={14} /></button><select aria-label={`${SECTIONS[widget.type]}寬度`} value={widget.width} onChange={e => patchWidget(widget.id, { width: e.target.value })}><option value="full">整列</option><option value="half">半列</option></select><button type="button" aria-label={`${widget.hidden ? '顯示' : '隱藏'}${SECTIONS[widget.type]}`} onClick={() => patchWidget(widget.id, { hidden: !widget.hidden })}>{widget.hidden ? <EyeOff size={14} /> : <Eye size={14} />}</button><button type="button" aria-label={`移除${SECTIONS[widget.type]}`} onClick={() => setPreferences(p => ({ ...p, widgets: p.widgets.filter(w => w.id !== widget.id) }))}><Trash2 size={14} /></button></div> : null}</div> : null}
+        {widget.hidden ? <p className="vault-widget-body text-xs text-slate-500">已隱藏，完成編輯後不會出現。</p> : <Suspense fallback={<div className="h-64 animate-pulse rounded-2xl bg-panel/40" />}>{renderWidget(widget)}</Suspense>}
       </section>
-
-      {/* 圓餅圖：估值不完整時暫停，避免顯示失真的百分比 */}
-      {data.valuation_complete !== false && investmentCashTotal >= 0 && ownCashTotal >= 0 ? <section>
-        <Suspense fallback={<div className="h-64 animate-pulse rounded-md border border-line bg-panel/40" />}>
-        {/* 手機 carousel */}
-        {!desktopCharts ? <><div className="scrollbar-hide flex snap-x snap-mandatory gap-3 overflow-x-auto pb-3 lg:hidden">
-          {pieCharts.map((chart) => (
-            <div key={chart.key} className="w-full flex-none snap-start">
-              <AssetPieChart
-                title={chart.title}
-                data={chart.data}
-                onItemClick={chart.onItemClick}
-                headerAction={chart.headerAction}
-                compact
-              />
-            </div>
-          ))}
-          {/* 尾端佔位 = container 寬 - 卡片寬 = 2rem，讓最後一張也能 snap 到左側 */}
-          <div className="w-8 flex-none" aria-hidden="true" />
-        </div>
-        <p className="mb-1 text-center text-xs text-slate-600 lg:hidden">← 左右滑動查看圖表 →</p></> : (
-
-        <div className="hidden gap-5 lg:grid lg:grid-cols-3">
-          {pieCharts.map((chart) => (
-            <AssetPieChart
-              key={chart.key}
-              title={chart.title}
-              data={chart.data}
-              onItemClick={chart.onItemClick}
-              headerAction={chart.headerAction}
-            />
-          ))}
-        </div>)}
-        </Suspense>
-      </section> : null}
-
-      {/* 帳戶現金比例 */}
-      {/* 三個帳戶都列出來，爸媽美股會標「代管」 */}
-      <CashRatioSection accounts={accounts} hideAmounts={hideAmounts} />
-
-      {investmentDetails.length ? (
-        <section className="rounded-md border border-line bg-surface">
-          <div className="border-b border-line bg-panel px-4 py-3 text-sm font-medium">
-            {selectedInvestmentGroup}投資組成
-          </div>
-          <div className="divide-y divide-line">
-            {investmentDetails.map((row) => (
-              <div key={row.name} className="grid grid-cols-[1fr_auto] gap-3 px-4 py-3 text-sm">
-                <div className="text-slate-300">{row.name}</div>
-                <div className="text-right text-white">{hideAmounts ? maskAmount(money(row.value)) : money(row.value)}</div>
-              </div>
-            ))}
-          </div>
-        </section>
-      ) : null}
-
-      <section className="grid gap-5 lg:grid-cols-[1fr_1fr]">
-        <div className="rounded-md border border-line bg-surface">
-          <div className="border-b border-line bg-panel px-4 py-3 text-sm font-medium">各帳戶快速摘要</div>
-          <div className="divide-y divide-line">
-            {Object.entries(ownAccounts).map(([name, row]) => {
-              const pnl = row.valuation_complete === false ? null : Number(row.unrealized_pnl_twd || 0) + Number(row.realized_pnl_twd || 0)
-              const invested = Number(row.invested_twd ?? row.cost_twd ?? 0)
-              const roi = pnl !== null && invested > 0 ? pnl / invested : null
-              return (
-                <div key={name} className="grid grid-cols-[1fr_auto] gap-3 px-4 py-3">
-                  <div>
-                    <Link className="font-medium text-sky-100 underline underline-offset-4" to={`/holdings?account=${encodeURIComponent(name)}`}>{name} →</Link>
-                    <div className="text-sm text-slate-400">投入 {hideAmounts ? maskAmount(money(invested)) : money(invested)}</div>
-                  </div>
-                  <div className="text-right">
-                    <div>{hideAmounts ? maskAmount(money(row.market_value_twd)) : money(row.market_value_twd)}</div>
-                    <div className={`text-sm ${pnlClass(pnl)}`}>
-                      {hideAmounts ? percent(roi) : `${money(pnl)} / ${percent(roi)}`}
-                    </div>
-                  </div>
-                </div>
-              )
-            })}
-          </div>
-        </div>
-        <div className="rounded-md border border-line bg-surface">
-          <div className="border-b border-line bg-panel px-4 py-3 text-sm font-medium">基金與其他投資</div>
-          <div className="divide-y divide-line">
-            {investments.map((row) => {
-              const currency = row.currency || 'TWD'
-              const cost = Number(row.cost || 0)
-              const total = Number(row.value || 0) + Number(row.cash_amount || 0)
-              const pnl = total - cost
-              const roi = cost > 0 ? pnl / cost : null
-              return (
-                <div key={row.id} className="grid grid-cols-[1fr_auto] gap-3 px-4 py-3">
-                  <div>
-                    <div className="font-medium">{row.name}</div>
-                    <div className="text-sm text-slate-400">{row.asset_type} · {currency}</div>
-                  </div>
-                  <div className="text-right">
-                    <div>{hideAmounts ? maskAmount(money(total, currency)) : money(total, currency)}</div>
-                    <div className={`text-sm ${pnlClass(pnl)}`}>
-                      {hideAmounts ? percent(roi) : `${money(pnl, currency)} / ${percent(roi)}`}
-                    </div>
-                  </div>
-                </div>
-              )
-            })}
-          </div>
-        </div>
-      </section>
-
-      <section className="rounded-md border border-line bg-surface p-4">
-        <div className="mb-3 text-sm font-medium">損益</div>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <SummaryCard
-            label="未實現損益"
-            value={`${money(totalUnrealized)} (${percent(totalUnrealized !== null && ownInvestedTotal > 0 ? totalUnrealized / ownInvestedTotal : null)})`}
-            accent={pnlClass(totalUnrealized)}
-          />
-          <SummaryCard
-            label="已實現損益"
-            value={`${money(totalRealized)} (${percent(ownInvestedTotal > 0 ? totalRealized / ownInvestedTotal : null)})`}
-            accent={pnlClass(totalRealized)}
-          />
-        </div>
-      </section>
-
-      <section className="rounded-md border border-line bg-surface">
-        <div className="border-b border-line bg-panel px-4 py-3 text-sm font-medium">獨立管理帳戶</div>
-        <div className="divide-y divide-line">
-          {Object.entries(externalAccounts).map(([name, row]) => {
-            const pnl = row.valuation_complete === false ? null : Number(row.unrealized_pnl_twd || 0) + Number(row.realized_pnl_twd || 0)
-            const invested = Number(row.invested_twd ?? row.cost_twd ?? 0)
-            const roi = pnl !== null && invested > 0 ? pnl / invested : null
-            return (
-              <div key={name} className="grid grid-cols-[1fr_auto] gap-3 px-4 py-3">
-                <div>
-                  <Link className="font-medium text-sky-100 underline underline-offset-4" to={`/holdings?account=${encodeURIComponent(name)}`}>{name} →</Link>
-                  <div className="text-sm text-slate-400">不列入我的總資產</div>
-                </div>
-                <div className="text-right">
-                  <div>{hideAmounts ? maskAmount(money(row.market_value_twd)) : money(row.market_value_twd)}</div>
-                  <div className={`text-sm ${pnlClass(pnl)}`}>
-                    {hideAmounts ? percent(roi) : `${money(pnl)} / ${percent(roi)}`}
-                  </div>
-                </div>
-              </div>
-            )
-          })}
-        </div>
-      </section>
-
-      <PriceStatus status={data.price_status} />
-    </div>
-  )
+    })}</div>
+    <footer className="flex flex-wrap items-center justify-between gap-2 pb-3 text-[11px] text-slate-600"><span className="flex items-center gap-1.5"><Check size={12} />配置自動儲存 · 僅此瀏覽器</span><span>金額以台幣顯示 · 歷史日期採台北時間</span></footer>
+  </div>
 }

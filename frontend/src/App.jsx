@@ -12,6 +12,7 @@ import { PrivacyProvider } from './context/PrivacyContext'
 import Dashboard from './pages/Dashboard'
 import Login from './pages/Login'
 import { routeLoaders } from './routeLoaders'
+import { useDashboardPreferences } from './hooks/useDashboardPreferences'
 
 /**
  * 除了首頁以外的頁面改成動態載入。
@@ -85,6 +86,7 @@ function SiteLogo() {
 
 function AuthedApp() {
   const { status } = useAuth()
+  useDashboardPreferences()
 
   if (status === 'checking') {
     return <LoadingBlock label="正在確認登入狀態" fullscreen />
@@ -97,7 +99,7 @@ function AuthedApp() {
   return (
     <PrivacyProvider>
       <BrowserRouter>
-        <div className="min-h-screen overflow-x-hidden bg-[#0b1020] text-slate-100">
+        <div className="app-shell min-h-screen overflow-x-hidden text-slate-100">
           <SiteLogo />
           <main className="app-content mx-auto w-full max-w-6xl px-3 pb-28 pt-4 sm:px-4 sm:pb-24 sm:pt-5">
             <SaveStatus />

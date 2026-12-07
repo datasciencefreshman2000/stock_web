@@ -2,7 +2,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from config import get_settings
-from routers import actions, auth, jobs, manual, portfolio, summary, trades
+from routers import actions, auth, jobs, manual, portfolio, summary, trades, dashboard
 
 settings = get_settings()
 app = FastAPI(title="stock_web API")
@@ -25,6 +25,7 @@ app.include_router(summary.router, prefix="/api", tags=["summary"])
 app.include_router(manual.router, prefix="/api/manual", tags=["manual"])
 app.include_router(actions.router, prefix="/api/actions", tags=["corporate-actions"])
 app.include_router(jobs.router, prefix="/api/jobs", tags=["jobs"])
+app.include_router(dashboard.router, prefix="/api/dashboard", tags=["dashboard"])
 
 
 @app.get("/api/health")

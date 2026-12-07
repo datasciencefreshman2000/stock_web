@@ -153,5 +153,35 @@ for (const role of ['anon','authenticated']) {
 assert.ok((await clean.query("select to_regclass('public.balance_adjustments_operation_idx') is not null as ok")).rows[0].ok)
 assert.ok((await clean.query("select to_regclass('public.capital_movements_month_cursor_idx') is not null as ok")).rows[0].ok)
 console.log('PASS: custom cash delta, service-role permissions, replay/stale conflict, audit, cache revision, overpayment rollback, settle, archived/anonymous denial, indexes')
+// Dashboard reads one closing point per Taipei day, not hourly JSON payloads.
+await clean.exec(`insert into account_snapshots(snapshot_at,snapshot_date,snapshot_hour,snapshot_date_taipei,snapshot_hour_taipei,account,account_total_twd,invested_twd,realized_pnl_twd,unrealized_pnl_twd,payload) values
+ ('2026-07-01T01:00:00Z','2026-07-01',1,'2026-07-01',9,'__overall__',1000,100,10,0,'{}'),
+ ('2026-07-01T15:00:00Z','2026-07-01',15,'2026-07-01',23,'__overall__',2000,100,10,20,'{}'),
+ ('2026-07-02T01:00:00Z','2026-07-02',1,'2026-07-02',9,'__overall__',0,100,10,20,'{"valuation_complete":false}'),
+ ('2026-07-01T15:00:00Z','2026-07-01',15,'2026-07-01',23,'爸媽美股',99999,100,10,20,'{}');`)
+const historyRows=(await clean.query("select dashboard_history('__overall__','2026-07-01') as points")).rows[0].points
+assert.equal(historyRows.length,1)
+assert.equal(historyRows[0].total_assets,2000)
+assert.equal(historyRows[0].date,'2026-07-01')
+assert.equal(historyRows[0].payload,undefined)
+const fifoRow={account:'台股',ticker:'DIV-CACHE',as_of_date:'2026-07-01',lots:[],total_cost:0,realized_pnl:0,total_fee:0,total_tax:0,dividend_income:24,unmatched_sell_balance:0,unmatched_sell_qty:0,unmatched_sell_value:0,trade_count:0}
+const fifoRev=await currentRevision()
+assert.equal((await clean.query('select write_fifo_checkpoints($1,$2) as ok',[fifoRev,[fifoRow]])).rows[0].ok,true)
+assert.equal((await clean.query('select write_fifo_checkpoints($1,$2) as ok',[-1,[fifoRow]])).rows[0].ok,false)
+await clean.query('select write_fifo_checkpoints($1,$2)',[fifoRev,[{...fifoRow,as_of_date:'2026-07-02',dividend_income:30}]])
+const latestRows=(await clean.query("select latest_fifo_checkpoints(array['台股'],'2026-07-02') as points")).rows[0].points
+const dividendRows=latestRows.filter(row=>row.ticker==='DIV-CACHE')
+assert.equal(dividendRows.length,1)
+assert.equal(dividendRows[0].dividend_income,30)
+await clean.query('select write_fifo_checkpoints($1,$2)',[fifoRev,[{...fifoRow,as_of_date:'2026-06-30'},{...fifoRow,as_of_date:'2026-07-03'}]])
+const keptDates=(await clean.query("select as_of_date::text as date from fifo_checkpoints where ticker='DIV-CACHE' order by as_of_date")).rows.map(row=>row.date)
+assert.deepEqual(keptDates,['2026-06-30','2026-07-02','2026-07-03'])
+for(const role of ['anon','authenticated']) {
+  await clean.exec('set role '+role)
+  await assert.rejects(clean.query("select dashboard_history('__overall__','2026-07-01')"),e=>e.code==='42501')
+  await assert.rejects(clean.query("select latest_fifo_checkpoints(array['台股'],'2026-07-02')"),e=>e.code==='42501')
+  await clean.exec('reset role')
+}
+console.log('PASS: daily history selection, scope and incomplete-valuation exclusion, compact results, dividend checkpoint persistence, latest-only checkpoints, revision guard and private RPCs')
 await clean.close()
 console.log('PASS: generated fresh-database setup creates all tables/RPCs without personal seed assets')
