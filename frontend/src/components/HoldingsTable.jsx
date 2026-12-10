@@ -83,8 +83,8 @@ export default function HoldingsTable({ holdings, account, currency = 'TWD' }) {
   }
 
   return (
-    <div ref={tableRef} className="overflow-hidden rounded-md border border-line bg-surface">
-      <div className="hidden items-center justify-between border-b border-line bg-panel px-4 py-2 sm:flex">
+    <div ref={tableRef} className="min-w-0 overflow-hidden rounded-md border border-line bg-surface">
+      <div className="hidden flex-wrap items-center justify-between gap-3 border-b border-line bg-panel px-4 py-2 lg:flex">
         <div className="text-sm font-medium text-slate-200">持倉列表</div>
         <button
           type="button"
@@ -94,16 +94,19 @@ export default function HoldingsTable({ holdings, account, currency = 'TWD' }) {
           {compact ? '完整顯示' : '精簡顯示'}
         </button>
       </div>
-      <div className="border-b border-line bg-panel px-3 py-2 sm:hidden">
-        <div className="mb-2 flex items-center justify-between">
+      <div className="border-b border-line bg-panel px-3 py-2 lg:hidden">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
           <span className="text-xs text-slate-400">持倉排序</span>
-          <button
-            type="button"
-            onClick={() => setExpanded((value) => !value)}
-            className="rounded border border-line px-2 py-1 text-xs text-slate-300 hover:border-sky-500 hover:text-white"
-          >
-            {expanded ? '卡片' : '表格'}
-          </button>
+          <div className="flex flex-wrap gap-2">
+            {expanded ? <button type="button" onClick={() => setCompact(value => !value)} className="rounded border border-line px-2 py-1 text-xs text-slate-300 hover:border-sky-500 hover:text-white">{compact ? '完整欄位' : '精簡欄位'}</button> : null}
+            <button
+              type="button"
+              onClick={() => setExpanded((value) => !value)}
+              className="rounded border border-line px-2 py-1 text-xs text-slate-300 hover:border-sky-500 hover:text-white"
+            >
+              {expanded ? '卡片' : '表格'}
+            </button>
+          </div>
         </div>
         <div className="scrollbar-hide flex gap-2 overflow-x-auto">
           {ALL_COLUMNS.filter((column) => MOBILE_SORT_KEYS.includes(column.key)).map((column) => (
@@ -122,7 +125,7 @@ export default function HoldingsTable({ holdings, account, currency = 'TWD' }) {
         </div>
       </div>
 
-      <div className={expanded ? 'hidden' : 'sm:hidden'}>
+      <div className={expanded ? 'hidden' : 'lg:hidden'}>
         <MobileCardList
           holdings={sortedHoldings}
           account={account}
@@ -134,7 +137,7 @@ export default function HoldingsTable({ holdings, account, currency = 'TWD' }) {
         />
       </div>
 
-      <div className={expanded ? 'max-h-[calc(100vh-220px)] overflow-auto' : 'hidden max-h-[calc(100vh-220px)] overflow-auto sm:block'}>
+      <div className={expanded ? 'max-h-[calc(100vh-220px)] min-w-0 overflow-auto' : 'hidden max-h-[calc(100vh-220px)] min-w-0 overflow-auto lg:block'} tabIndex={0} role="region" aria-label="持倉表格，可橫向捲動">
         <table className="w-full min-w-[760px] text-left text-sm">
           <thead className="border-b border-line bg-panel text-slate-300">
             <tr>

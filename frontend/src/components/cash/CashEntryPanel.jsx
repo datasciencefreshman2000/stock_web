@@ -156,7 +156,7 @@ export default function CashEntryPanel({ rows, hasCorrections }) {
     {createUnconfirmed || adjustmentUnconfirmed ? <p role="status" className="px-4 pb-3 text-sm text-amber-200">上次操作結果尚未確認，請以原內容重試；重試不會重複入帳。</p> : null}
 
     {createOpen ? <form onSubmit={createEntry} className="grid gap-3 border-t border-line p-4">
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid min-w-0 gap-3 md:grid-cols-2">
         <label className="grid gap-1 text-xs text-slate-400">項目類型<select value={draft.category} disabled={createLocked} onChange={event => updateCreate('category', event.target.value)} className={inputClass}>{CASH_ENTRY_TYPES.map(type => <option key={type.category} value={type.category}>{type.label}</option>)}</select></label>
         <label className="grid gap-1 text-xs text-slate-400">對象或用途名稱<input required maxLength={80} value={draft.name} disabled={createLocked} onChange={event => updateCreate('name', event.target.value)} placeholder="例如：小明借款、代墊餐費" className={inputClass} /></label>
         <label className="grid gap-1 text-xs text-slate-400">幣別<select value={draft.currency} disabled={createLocked} onChange={event => updateCreate('currency', event.target.value)} className={inputClass}><option>TWD</option><option>USD</option></select></label>
@@ -173,7 +173,7 @@ export default function CashEntryPanel({ rows, hasCorrections }) {
         : row.category === '應收款' ? [['increase', '增加應收'], ['decrease', '收回欠款']]
           : [['increase', '增加 +'], ['decrease', '減少 −']]
       return <div key={row.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-        <div><span className="text-sm font-medium text-white">{row.name}</span><span className="ml-2 text-xs text-slate-400">{CASH_ENTRY_TYPES.find(type => type.category === row.category)?.label} · {row.currency}</span>
+        <div className="min-w-0 break-words"><span className="text-sm font-medium text-white">{row.name}</span><span className="ml-2 text-xs text-slate-400">{CASH_ENTRY_TYPES.find(type => type.category === row.category)?.label} · {row.currency}</span>
           <p className={`mt-1 text-sm tabular-nums ${Number(row.amount) < 0 ? 'text-rose-200' : 'text-emerald-200'}`}>{show(row.amount, row.currency)}{Number(row.amount) === 0 ? ' · 已結清' : ''}</p></div>
         <div className="flex flex-wrap gap-2">{[...actions, ['settle', '結清']].map(([mode, label]) => <button key={mode} type="button" disabled={Boolean(blocked || busy || adjustment || createUnconfirmed || (mode === 'settle' && Number(row.amount) === 0))} onClick={() => beginAdjustment(row, mode)} className="rounded border border-line px-3 py-2 text-xs text-slate-200 disabled:opacity-40">{label}</button>)}</div>
       </div>

@@ -44,7 +44,7 @@ function AnimatedRoutes() {
           : 'page-enter'
 
   return (
-    <div key={location.pathname} className={animationClass}>
+    <div key={location.pathname} className={`min-w-0 ${animationClass}`}>
       <Suspense fallback={<LoadingBlock label="正在載入頁面" />}>
         <Routes location={location}>
           <Route path="/" element={<Dashboard />} />
@@ -64,11 +64,11 @@ function SiteLogo() {
   const { logout } = useAuth()
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl items-center gap-2 px-3 pt-3 sm:px-4 sm:pt-4">
-      <div className="grid h-8 w-8 place-items-center rounded-md border border-sky-400/40 bg-sky-500/15 text-sm font-semibold text-sky-100 shadow-sm shadow-sky-950/50">
+    <div className="mx-auto flex min-w-0 w-full max-w-6xl items-center gap-2 px-3 pt-3 sm:px-4 sm:pt-4">
+      <div className="grid h-8 w-8 shrink-0 place-items-center rounded-md border border-sky-400/40 bg-sky-500/15 text-sm font-semibold text-sky-100 shadow-sm shadow-sky-950/50">
         蔡
       </div>
-      <div className="leading-tight">
+      <div className="min-w-0 leading-tight">
         <div className="text-sm font-semibold text-white">蔡加恩的金庫</div>
         <div className="text-[11px] text-slate-500">stock vault</div>
       </div>
@@ -76,7 +76,7 @@ function SiteLogo() {
       <button
         type="button"
         onClick={logout}
-        className="rounded-md border border-slate-700 px-2.5 py-1 text-[11px] text-slate-400 transition hover:border-slate-500 hover:text-slate-200 sm:ml-auto"
+        className="shrink-0 rounded-md border border-slate-700 px-2.5 py-1 text-[11px] text-slate-400 transition hover:border-slate-500 hover:text-slate-200"
       >
         登出
       </button>
@@ -101,7 +101,7 @@ function AuthedApp() {
       <BrowserRouter>
         <div className="app-shell min-h-screen overflow-x-hidden text-slate-100">
           <SiteLogo />
-          <main className="app-content mx-auto w-full max-w-6xl px-3 pb-28 pt-4 sm:px-4 sm:pb-24 sm:pt-5">
+          <main className="app-content mx-auto min-w-0 w-full max-w-6xl px-3 pb-28 pt-4 sm:px-4 sm:pb-24 sm:pt-5">
             <SaveStatus />
             <AnimatedRoutes />
           </main>

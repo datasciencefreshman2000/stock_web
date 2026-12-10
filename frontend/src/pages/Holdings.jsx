@@ -25,7 +25,7 @@ function MiniMetric({ label, value, accent, onClick, dense = false, emphasis = f
       }`}
     >
       <div className={emphasis ? 'text-xs text-slate-400 sm:text-sm' : dense ? 'text-xs text-slate-400' : 'text-xs text-slate-400'}>{label}</div>
-      <div className={`mt-1 truncate font-semibold tabular-nums ${emphasis ? 'text-lg sm:text-2xl' : dense ? 'text-base sm:text-lg' : 'text-base sm:text-lg'} ${accent || 'text-white'}`}>{value}</div>
+      <div className={`mt-1 break-words font-semibold tabular-nums [overflow-wrap:anywhere] ${emphasis ? 'text-lg sm:text-2xl' : dense ? 'text-base sm:text-lg' : 'text-base sm:text-lg'} ${accent || 'text-white'}`}>{value}</div>
     </Component>
   )
 }
@@ -36,7 +36,7 @@ function StockCashBar({ stocks, cash, total, currency, hideAmounts }) {
 
   return (
     <div className="summary-single-enter rounded-md border border-line bg-surface p-3">
-      <div className="mb-2 flex items-center justify-between gap-3 text-xs">
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-3 text-xs">
         <span className="font-medium text-slate-300">股票 / 現金</span>
         <span className="text-slate-500 tabular-nums">
           股票 <span className="text-slate-200">{percent(stockRatio)}</span>
@@ -45,7 +45,7 @@ function StockCashBar({ stocks, cash, total, currency, hideAmounts }) {
         </span>
       </div>
       <AllocationBar stockRatio={stockRatio} cashRatio={cashRatio} />
-      <div className="mt-2 grid grid-cols-2 gap-3 text-xs">
+      <div className="mt-2 grid gap-3 text-xs sm:grid-cols-2">
         <div className="flex min-w-0 items-center gap-2">
           <span className="h-2 w-2 shrink-0 rounded-sm bg-sky-400" />
           <span className="truncate text-slate-400">市值</span>
@@ -143,7 +143,7 @@ export default function Holdings() {
   }
 
   return (
-    <div className="grid gap-5">
+    <div className="grid min-w-0 gap-5">
       <header>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h1 className="text-2xl font-semibold">持倉明細</h1>

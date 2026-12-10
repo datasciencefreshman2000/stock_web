@@ -10,6 +10,7 @@ import { useTradeTickersQuery } from '../hooks/queries'
 
 import { taipeiDate } from '../utils/dates'
 import { usePersistentState } from '../hooks/usePersistentState'
+import { createTradeDraft, tradeDraftAfterSave } from '../utils/tradeEntry'
 const EMPTY_TICKERS = []
 
 function estimateTwFee(price, qty) {
@@ -33,20 +34,11 @@ function looksLikeUsTicker(ticker) {
   return /^[A-Z.]{1,6}$/.test(ticker)
 }
 
-const initialForm = {
-  account: ACCOUNTS[0],
-  ticker: '',
-  side: 'buy',
-  qty: '',
-  price: '',
-  date: taipeiDate(),
-  fee: '',
-  note: '',
-}
-
 export default function TradeForm({ onSubmit, submitting }) {
   const { hideAmounts } = usePrivacy()
-  const [form, setForm] = usePersistentState('trade', () => ({ ...initialForm, date: taipeiDate(), operation_id: crypto.randomUUID() }))
+  const [form, setForm] = usePersistentState('trade', () => createTradeDraft())
+  const latestForm = useRef(form)
+  latestForm.current = form
   const tickersQuery = useTradeTickersQuery(form.account)
   const [tickerHint, setTickerHint] = useState('')
   const [localError, setLocalError] = useState('')
@@ -85,6 +77,7 @@ export default function TradeForm({ onSubmit, submitting }) {
   )
   const gross = Number(form.price || 0) * Number(form.qty || 0)
   const total = form.side === 'buy' ? gross + fee : gross - fee - tax
+  const hasEstimate = Number(form.price) > 0 && Number(form.qty) > 0 && Number.isFinite(gross)
   const tickers = tickersQuery.data?.tickers || EMPTY_TICKERS
   const tickerSuggestions = useMemo(() => {
     const keyword = form.ticker.trim().toUpperCase()
@@ -212,12 +205,12 @@ export default function TradeForm({ onSubmit, submitting }) {
     try {
       const ok = await onSubmit(payload)
       if (ok) {
-        // Preserve any next-trade edits typed while the request was in flight.
-        setForm((current) => current.operation_id === payload.operation_id
-          ? { ...initialForm, account: current.account, date: taipeiDate(), operation_id: crypto.randomUUID() }
-          : current)
-        setTickerHint('已新增，頁面保留在新增交易。')
-        tickerRef.current?.focus()
+        const startingNextTrade = latestForm.current.operation_id === payload.operation_id
+        setForm(current => tradeDraftAfterSave(current, payload))
+        if (startingNextTrade) {
+          setTickerHint(`下一筆沿用 ${payload.date}、${payload.account}及${payload.buy_qty ? '買入' : '賣出'}。`)
+          if (window.matchMedia('(min-width: 640px) and (pointer: fine)').matches) tickerRef.current?.focus()
+        }
       }
     } finally {
       submitInFlight.current = false
@@ -225,14 +218,18 @@ export default function TradeForm({ onSubmit, submitting }) {
   }
 
   return (
-    <form onSubmit={submit} className="grid gap-4 rounded-md border border-line bg-surface p-3 sm:p-4">
+    <form onSubmit={submit} className="trade-entry-form grid min-w-0 gap-4 rounded-xl border border-line bg-surface p-3 sm:p-5">
+      <div className={`flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs leading-5 ${form.date && form.date !== taipeiDate() ? 'border-amber-400/30 bg-amber-500/5 text-amber-100' : 'border-line bg-panel/50 text-slate-400'}`}>
+        <span>{form.date && form.date !== taipeiDate() ? `指定日期：${form.date} · ` : ''}連續新增會沿用日期、帳戶與買賣方向。</span>
+        {form.date !== taipeiDate() ? <button type="button" onClick={() => update('date', taipeiDate())} className="shrink-0 rounded-md border border-line px-2.5 py-1 text-sky-200">回到今天</button> : null}
+      </div>
       <div
-        className="grid grid-cols-10 gap-2 sm:grid-cols-[2fr_2fr_1fr] sm:gap-3"
+        className="grid min-w-0 grid-cols-3 gap-2 sm:gap-3"
         role="radiogroup"
         aria-label="帳戶"
         data-page-keys="off"
       >
-        {ACCOUNTS.map((account, index) => (
+        {ACCOUNTS.map((account) => (
           <button
             key={account}
             type="button"
@@ -241,9 +238,7 @@ export default function TradeForm({ onSubmit, submitting }) {
             tabIndex={form.account === account ? 0 : -1}
             onKeyDown={handleAccountKeyDown}
             onClick={() => update('account', account)}
-            className={`rounded-md border py-2 text-sm transition hover:-translate-y-0.5 hover:border-sky-400/70 hover:bg-sky-500/10 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-400/70 active:scale-[0.98] sm:col-span-1 sm:px-3 ${
-              index === 2 ? 'col-span-2 px-1 text-xs font-medium sm:text-xs' : 'col-span-4 px-2 font-medium'
-            } ${
+            className={`min-w-0 rounded-md border px-2 py-2 text-sm font-medium transition hover:border-sky-400/70 hover:bg-sky-500/10 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-400/70 ${
               form.account === account ? 'border-sky-400 bg-sky-500/15 text-white shadow-sm shadow-sky-950/40' : 'border-line bg-panel text-slate-300'
             }`}
           >
@@ -252,15 +247,15 @@ export default function TradeForm({ onSubmit, submitting }) {
         ))}
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2 sm:gap-4">
-        <label className="grid gap-2 text-sm">
+      <div className="grid min-w-0 gap-3 sm:grid-cols-2 sm:gap-4">
+        <label className="grid min-w-0 gap-2 text-sm">
           代號
           <input
             ref={tickerRef}
             autoCapitalize="characters"
             autoCorrect="off"
             spellCheck={false}
-            className="rounded-md border border-line bg-[#0b1020] px-3 py-2"
+            className="min-w-0 w-full rounded-md border border-line bg-[#0b1020] px-3 py-2"
             value={form.ticker}
             list="ticker-suggestions"
             onChange={(event) => updateTicker(event.target.value)}
@@ -280,14 +275,14 @@ export default function TradeForm({ onSubmit, submitting }) {
           ) : null}
           {tickerHint ? <span className="text-xs text-amber-300">{tickerHint}</span> : null}
         </label>
-        <label className="grid gap-2 text-sm">
+        <label className="grid min-w-0 gap-2 text-sm">
           日期
-          <input className="rounded-md border border-line bg-[#0b1020] px-3 py-2" type="date" value={form.date} onChange={(event) => update('date', event.target.value)} required />
+          <input className="min-w-0 w-full rounded-md border border-line bg-[#0b1020] px-3 py-2" type="date" value={form.date} onChange={(event) => update('date', event.target.value)} required />
         </label>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
-        <div className="col-span-2 grid gap-2 text-sm sm:col-span-1">
+      <div className="grid min-w-0 grid-cols-2 gap-3 lg:grid-cols-3 sm:gap-4">
+        <div className="col-span-2 grid min-w-0 gap-2 text-sm lg:col-span-1">
           <span className="flex items-center gap-2">
             買賣
             <span className="hidden text-[10px] text-slate-600 sm:inline">↑ ↓ 切換</span>
@@ -322,7 +317,7 @@ export default function TradeForm({ onSubmit, submitting }) {
             ))}
           </div>
         </div>
-        <div className="grid gap-2 text-sm">
+        <div className="grid min-w-0 gap-2 text-sm">
           股數
           <MobileNumericInput
             value={form.qty}
@@ -335,7 +330,7 @@ export default function TradeForm({ onSubmit, submitting }) {
             onDesktopKeyDown={enterTo(priceRef)}
           />
         </div>
-        <div className="grid gap-2 text-sm">
+        <div className="grid min-w-0 gap-2 text-sm">
           價格
           <MobileNumericInput
             value={form.price}
@@ -379,13 +374,13 @@ export default function TradeForm({ onSubmit, submitting }) {
       </label>
 
       <div className="grid gap-2 rounded-md border border-line bg-panel p-3 text-xs text-slate-300 sm:grid-cols-3 sm:text-sm">
-        <div>手續費：{hideAmounts ? maskAmount(money(fee, isTw ? 'TWD' : 'USD')) : money(fee, isTw ? 'TWD' : 'USD')}</div>
-        <div>證交稅：{form.side === 'sell' ? (hideAmounts ? maskAmount(money(tax, isTw ? 'TWD' : 'USD')) : money(tax, isTw ? 'TWD' : 'USD')) : '--'}</div>
-        <div>交易總額：{hideAmounts ? maskAmount(money(total, isTw ? 'TWD' : 'USD')) : money(total, isTw ? 'TWD' : 'USD')}</div>
+        <div>預估手續費：{hasEstimate ? (hideAmounts ? maskAmount(money(fee, isTw ? 'TWD' : 'USD')) : money(fee, isTw ? 'TWD' : 'USD')) : '--'}</div>
+        <div>預估證交稅：{hasEstimate && form.side === 'sell' ? (hideAmounts ? maskAmount(money(tax, isTw ? 'TWD' : 'USD')) : money(tax, isTw ? 'TWD' : 'USD')) : '--'}</div>
+        <div>預估交易總額：{hasEstimate ? (hideAmounts ? maskAmount(money(total, isTw ? 'TWD' : 'USD')) : money(total, isTw ? 'TWD' : 'USD')) : '請輸入股數與價格'}</div>
       </div>
 
       {localError ? (
-        <div className="rounded-md border border-rose-900 bg-rose-950/40 px-3 py-2 text-sm text-rose-100">{localError}</div>
+        <div role="alert" className="rounded-md border border-rose-900 bg-rose-950/40 px-3 py-2 text-sm text-rose-100">{localError}</div>
       ) : null}
 
       <button

@@ -57,9 +57,9 @@ export default function IncomeSourcePicker({ value, onChange }) {
   }
 
   return (
-    <div className="grid gap-2 sm:col-span-2 lg:col-span-2">
-      <div className="grid grid-cols-[1fr_auto] items-end gap-2">
-        <label className="grid gap-1 text-xs text-slate-400">
+    <div className="grid min-w-0 gap-2">
+      <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-end gap-2">
+        <label className="grid min-w-0 gap-1 text-xs text-slate-400">
           收入來源
           <select className="rounded-md border border-line bg-[#0b1020] px-3 py-2 text-sm text-white" value={value} onChange={(event) => onChange(event.target.value)}>
             {sources.map((item) => <option key={item.id || item.label}>{item.label}</option>)}

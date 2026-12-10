@@ -9,8 +9,8 @@ export default function TradeEditForm({ form, onChange, onSubmit, onCancel, savi
   const isTw = isTwTradeForm(form)
 
   return (
-    <form onSubmit={onSubmit} className="grid gap-3 rounded-md border border-sky-500/40 bg-panel/70 p-3">
-      <div className="grid gap-2 sm:grid-cols-[0.9fr_0.9fr_1fr_0.9fr_0.8fr_0.8fr]">
+    <form onSubmit={onSubmit} className="trade-edit-form grid min-w-0 gap-3 rounded-md border border-sky-500/40 bg-panel/70 p-3">
+      <div className="grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <label className="grid gap-1 text-xs text-slate-400">
           帳戶
           <select
@@ -97,7 +97,7 @@ export default function TradeEditForm({ form, onChange, onSubmit, onCancel, savi
         </div>
       </div>
 
-      <div className="grid gap-2 sm:grid-cols-[0.8fr_minmax(0,1fr)_auto] sm:items-end">
+      <div className="grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_auto] lg:items-end">
         <div className="grid gap-1 text-xs text-slate-400">
           手續費
           <MobileNumericInput
@@ -118,7 +118,7 @@ export default function TradeEditForm({ form, onChange, onSubmit, onCancel, savi
             disabled={saving}
           />
         </label>
-        <div className="flex justify-end gap-2">
+        <div className="flex flex-wrap justify-end gap-2 sm:col-span-2 lg:col-span-1">
           <button
             type="submit"
             disabled={saving}

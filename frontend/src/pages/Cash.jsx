@@ -1,5 +1,5 @@
 import { Suspense, lazy, useEffect, useMemo, useState } from 'react'
-import { ChevronDown, ChevronUp, PenLine, ReceiptText } from 'lucide-react'
+import { CalendarDays, ChevronDown, ChevronUp, PenLine, ReceiptText } from 'lucide-react'
 import { Link } from 'react-router-dom'
 
 import { api } from '../api/client'
@@ -25,6 +25,7 @@ export default function Cash() {
   const summaryQuery = useSummaryQuery()
   const [chartOpen, setChartOpen] = useState(false)
   const [ledgerSignal, setLedgerSignal] = useState(0)
+  const [ledgerIntent, setLedgerIntent] = useState(null)
   const [paymentSignal, setPaymentSignal] = useState(0)
 
   // 保留舊有的 { data, error, loading } 形狀，下面的畫面程式碼不用改
@@ -126,7 +127,8 @@ export default function Cash() {
     return twd + usd * usdRate
   }
 
-  function openLedgerEntry() {
+  function openLedgerEntry(intent = 'daily') {
+    setLedgerIntent(intent)
     setLedgerSignal((n) => n + 1)
   }
 
@@ -230,15 +232,16 @@ export default function Cash() {
           <h1 className="text-2xl font-semibold">現金</h1>
           <p className="mt-1 text-sm text-slate-400">USD/TWD {Number(usdRate || 0).toFixed(2)} · 修改餘額後請儲存校正</p>
         </div>
-        <div className="grid w-full grid-cols-2 items-center gap-2 sm:flex sm:w-auto">
+        <div className="grid w-full grid-cols-2 items-center gap-2 sm:grid-cols-3 lg:flex lg:w-auto">
           <button
             type="button"
-            onClick={openLedgerEntry}
+            onClick={() => openLedgerEntry('daily')}
             className="inline-flex items-center justify-center gap-1.5 rounded-md border border-emerald-400/70 bg-emerald-500/15 px-3 py-2 text-xs font-medium text-emerald-50 shadow-sm shadow-emerald-950/40 transition hover:border-emerald-300 hover:bg-emerald-500/25 active:scale-[0.97]"
           >
             <PenLine size={17} />
-            記帳
+            收支記帳
           </button>
+          <button type="button" onClick={() => openLedgerEntry('history')} className="inline-flex items-center justify-center gap-1.5 rounded-md border border-amber-500/60 bg-amber-500/10 px-3 py-2 text-xs font-medium text-amber-100 transition hover:bg-amber-500/20"><CalendarDays size={17} />補歷史紀錄</button>
           <Link
             to="/cash/ledger"
             state={{ pageDirection: 1, navigationSource: 'cash-action' }}
@@ -255,11 +258,11 @@ export default function Cash() {
         <button type="button" onClick={saveCorrections} disabled={saves.some(job => job.state !== 'failed' && ['cash','cash-create'].includes(job.kind))} className="rounded bg-sky-600 px-3 py-2 disabled:opacity-50">儲存餘額校正</button>
         <button type="button" onClick={() => { if(window.confirm('放棄尚未送出的餘額校正？')) setDrafts({}) }} className="rounded border border-line px-3 py-2">取消草稿</button>
       </div> : null}
-      <section className={`grid gap-3 ${summaryOpen ? 'grid-cols-2 sm:grid-cols-3' : ''}`}>
+      <section className={`grid gap-3 ${summaryOpen ? 'grid-cols-2 lg:grid-cols-3' : ''}`}>
         <button
           type="button"
           onClick={() => setSummaryOpen((open) => !open)}
-          className={`soft-pop flex min-h-[7.5rem] w-full items-center justify-between rounded-md border border-sky-500/50 bg-panel p-4 text-left transition active:scale-[0.99] ${summaryOpen ? 'col-span-2 sm:col-span-1' : ''}`}
+          className={`soft-pop flex min-h-[7.5rem] min-w-0 w-full items-center justify-between rounded-md border border-sky-500/50 bg-panel p-4 text-left transition active:scale-[0.99] ${summaryOpen ? 'col-span-2 lg:col-span-1' : ''}`}
           aria-expanded={summaryOpen}
         >
           <span>
@@ -279,6 +282,13 @@ export default function Cash() {
       </section>
 
       <p className="text-xs text-slate-400">淨額包含應收款與負債；應收款不等於可立即使用的現金。首次設定請先核對銀行餘額，再設定投資帳戶淨入金。</p>
+      <CapitalMovementPanel
+        bankNames={bankNames}
+        positiveBankNames={positiveBankNames}
+        usdRate={usdRate}
+        openSignal={ledgerSignal}
+        openIntent={ledgerIntent}
+      />
       <CreditCardPaymentPanel rows={rows} hasCorrections={Object.keys(drafts).length > 0} openSignal={paymentSignal} />
       <CashEntryPanel rows={rows} hasCorrections={Object.keys(drafts).length > 0} />
       <section className="overflow-hidden rounded-md border border-line bg-surface">
@@ -296,13 +306,6 @@ export default function Cash() {
 
       </Suspense> : null}
       </section>
-      <CapitalMovementPanel
-        bankNames={bankNames}
-        positiveBankNames={positiveBankNames}
-        usdRate={usdRate}
-        openSignal={ledgerSignal}
-        openMode="expense"
-      />
       <AccountInvestedPanel values={manual.data?.values || []} />
 
       <section className="overflow-hidden rounded-md border border-line bg-surface">

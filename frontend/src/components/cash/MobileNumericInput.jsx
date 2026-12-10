@@ -89,7 +89,7 @@ export default function MobileNumericInput({
       <input
         ref={inputRef}
         aria-label={label}
-        className={`hidden w-full rounded-md border border-line bg-[#0b1020] px-3 py-2 text-right text-sm text-white outline-none focus:border-sky-500 sm:block ${desktopClassName}`}
+        className={`hidden min-w-0 w-full rounded-md border border-line bg-[#0b1020] px-3 py-2 text-right text-sm text-white outline-none focus:border-sky-500 sm:block ${desktopClassName}`}
         step={maxDecimals ? 10 ** -maxDecimals : 1}
         min={allowNegative ? undefined : 0}
         type={masked ? 'password' : 'number'}

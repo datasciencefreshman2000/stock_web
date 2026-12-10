@@ -48,8 +48,8 @@ export default function Dashboard() {
       if (!row) return null
       const point = currentPoint(data, name)
       return <Link key={name} to={`/holdings?account=${encodeURIComponent(name)}`} className="vault-account-row group">
-        <div className="flex items-center gap-3"><span className="vault-account-icon">{name === '台股' ? 'TW' : external ? 'F' : 'US'}</span><span><span className="block text-sm font-medium text-slate-100">{name}</span><span className="mt-1 block text-xs text-slate-500">{external ? '代管資產 · 不列入我的總資產' : `投資淨投入 ${show(row.invested_twd)}`}</span></span></div>
-        <div className="flex items-center gap-3"><div className="text-right"><div className="font-medium tabular-nums">{show(point?.total_assets)}</div><div className={`mt-1 text-xs tabular-nums ${pnlClass(point?.roi)}`}>{percent(point?.roi)}</div></div><ArrowUpRight size={16} className="text-slate-600 transition group-hover:text-teal-300" /></div>
+        <div className="vault-account-primary flex min-w-0 items-center gap-3"><span className="vault-account-icon">{name === '台股' ? 'TW' : external ? 'F' : 'US'}</span><span className="min-w-0 break-words"><span className="block text-sm font-medium text-slate-100">{name}</span><span className="mt-1 block text-xs text-slate-500">{external ? '代管資產 · 不列入我的總資產' : `投資淨投入 ${show(row.invested_twd)}`}</span></span></div>
+        <div className="vault-account-value flex min-w-0 items-center gap-3"><div className="min-w-0 break-words text-right"><div className="font-medium tabular-nums">{show(point?.total_assets)}</div><div className={`mt-1 text-xs tabular-nums ${pnlClass(point?.roi)}`}>{percent(point?.roi)}</div></div><ArrowUpRight size={16} className="shrink-0 text-slate-600 transition group-hover:text-teal-300" /></div>
       </Link>
     })}</div>
   }
@@ -57,7 +57,7 @@ export default function Dashboard() {
     switch (widget.type) {
       case 'overview': return <div className="vault-overview">
         <div className="vault-hero"><div className="flex items-center gap-2 text-sm text-slate-400"><Wallet size={16} />我的總資產<span className="vault-badge">TWD</span></div>
-          <div className="mt-5 break-words text-4xl font-semibold tracking-tight text-white sm:text-5xl lg:text-6xl">{show(current?.total_assets)}</div>
+          <div className="vault-hero-value mt-5 break-words text-4xl font-semibold tracking-tight text-white sm:text-5xl lg:text-6xl">{show(current?.total_assets)}</div>
           <div className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-xs text-slate-400"><span>投資報酬 <span className={pnlClass(current?.roi)}>{percent(current?.roi)}</span></span><span>USD / TWD {Number(data.usd_rate || 0).toFixed(2)}</span><span>不含代管資產</span></div>
         </div>
         {preferences.cards.length ? <div className="vault-metric-grid">{preferences.cards.map(key => <div key={key} className="vault-metric"><div className="text-xs text-slate-500">{METRICS[key].label}</div><div className={`mt-2 break-words text-xl font-semibold tabular-nums ${['pnl', 'roi'].includes(key) ? pnlClass(current?.[key]) : 'text-slate-100'}`}>{METRICS[key].percent ? percent(current?.[key]) : show(current?.[key])}</div></div>)}</div> : null}
@@ -68,9 +68,9 @@ export default function Dashboard() {
       case 'external': return accountRows(['爸媽美股'], true)
       case 'investments': return <div className="divide-y divide-line">{investments.length ? investments.map(row => {
         const total = Number(row.value || 0) + Number(row.cash_amount || 0), pnl = total - Number(row.cost || 0)
-        return <div key={row.id} className="vault-account-row"><div><div className="text-sm font-medium">{row.name}</div><div className="mt-1 text-xs text-slate-500">{row.asset_type || '其他'} · {row.currency || 'TWD'}</div></div><div className="text-right"><div className="text-sm tabular-nums">{hideAmounts ? '••••' : money(total, row.currency || 'TWD')}</div><div className={`mt-1 text-xs ${pnlClass(pnl)}`}>{percent(row.cost > 0 ? pnl / row.cost : null)}</div></div></div>
+        return <div key={row.id} className="vault-account-row"><div className="vault-account-primary min-w-0 break-words"><div className="text-sm font-medium">{row.name}</div><div className="mt-1 text-xs text-slate-500">{row.asset_type || '其他'} · {row.currency || 'TWD'}</div></div><div className="vault-account-value min-w-0 break-words text-right"><div className="text-sm tabular-nums">{hideAmounts ? '••••' : money(total, row.currency || 'TWD')}</div><div className={`mt-1 text-xs ${pnlClass(pnl)}`}>{percent(row.cost > 0 ? pnl / row.cost : null)}</div></div></div>
       }) : <p className="vault-widget-body py-8 text-sm text-slate-500">尚未新增其他投資。</p>}<Link className="vault-text-link" to="/holdings">管理投資 <ArrowUpRight size={14} /></Link></div>
-      case 'pnl': return <div className="vault-widget-body grid gap-5 sm:grid-cols-2">{[['已實現損益', current?.realized_pnl], ['未實現損益', current?.unrealized_pnl]].map(([label, value]) => <div key={label}><div className="text-xs text-slate-500">{label}</div><div className={`mt-3 text-2xl font-semibold tabular-nums ${pnlClass(value)}`}>{show(value)}</div></div>)}<p className="text-xs leading-5 text-slate-500 sm:col-span-2">投資帳務的已實現與未實現損益；不把新增收入或借款視為投資獲利。</p></div>
+      case 'pnl': return <div className="vault-widget-body vault-pnl-grid">{[['已實現損益', current?.realized_pnl], ['未實現損益', current?.unrealized_pnl]].map(([label, value]) => <div key={label} className="min-w-0"><div className="text-xs text-slate-500">{label}</div><div className={`mt-3 break-words text-2xl font-semibold tabular-nums ${pnlClass(value)}`}>{show(value)}</div></div>)}<p className="col-span-full text-xs leading-5 text-slate-500">投資帳務的已實現與未實現損益；不把新增收入或借款視為投資獲利。</p></div>
       case 'cashRatio': return <div className="vault-widget-body"><CashRatioSection accounts={accounts} hideAmounts={hideAmounts} /></div>
       case 'quotes': return <div className="vault-widget-body"><PriceStatus status={data.price_status} /></div>
       default: return null
@@ -78,7 +78,7 @@ export default function Dashboard() {
   }
   return <div className="vault-dashboard">
     <header className="vault-dashboard-header"><div><p className="vault-eyebrow">資產・投資・生活</p><h1 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">我的資產全景</h1><p className="mt-2 text-xs text-slate-500">{updated ? `${freshnessLabel(updated)} · ${formatStamp(updated)}` : '從每一筆紀錄，看見長期變化'}</p></div>
-      <div className="flex shrink-0 gap-2"><button type="button" className={`vault-button ${editing ? 'vault-button-primary' : ''}`} onClick={() => setEditing(!editing)} aria-expanded={editing}><Settings2 size={16} /><span>{editing ? '完成編輯' : '自訂首頁'}</span></button><button type="button" className="vault-button" aria-label="更新資產與股價" disabled={refreshing || query.isFetching} onClick={refreshNow}><RefreshCw size={16} className={refreshing ? 'animate-spin' : ''} /><span className="hidden sm:inline">{refreshing ? '更新中' : '更新'}</span></button></div>
+      <div className="vault-dashboard-actions flex flex-wrap gap-2"><button type="button" className={`vault-button ${editing ? 'vault-button-primary' : ''}`} onClick={() => setEditing(!editing)} aria-expanded={editing}><Settings2 size={16} /><span>{editing ? '完成編輯' : '自訂首頁'}</span></button><button type="button" className="vault-button" aria-label="更新資產與股價" disabled={refreshing || query.isFetching} onClick={refreshNow}><RefreshCw size={16} className={refreshing ? 'animate-spin' : ''} /><span className="hidden sm:inline">{refreshing ? '更新中' : '更新'}</span></button></div>
     </header>
     {refreshError ? <ErrorBlock error={refreshError} onRetry={refreshNow} /> : null}
     {query.error && data ? <ErrorBlock error={query.error} onRetry={query.refetch} /> : null}

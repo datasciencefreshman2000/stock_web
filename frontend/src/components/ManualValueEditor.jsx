@@ -165,7 +165,7 @@ export default function ManualValueEditor({ investments = [], onSaved }) {
   }
 
   return (
-    <div className="overflow-hidden rounded-md border border-line bg-surface">
+    <div className="min-w-0 overflow-hidden rounded-md border border-line bg-surface">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-panel px-3 py-3 sm:px-4">
         <div className="text-sm font-medium">基金與其他投資</div>
         <div className="flex flex-wrap justify-end gap-2">
@@ -207,10 +207,10 @@ export default function ManualValueEditor({ investments = [], onSaved }) {
           const roi = cost > 0 ? pnl / cost : null
           const rowSaving = saving === row.id || saving === 'all'
           return (
-            <div key={row.id} className="grid gap-3 px-3 py-3 sm:px-4 lg:grid-cols-[1.1fr_0.72fr_0.58fr_0.82fr_0.82fr_0.82fr_1fr_auto] lg:items-center">
-              <div className="grid grid-cols-[1fr_auto] gap-2 lg:block">
+            <div key={row.id} className="investment-editor-row grid min-w-0 gap-3 px-3 py-3 sm:grid-cols-2 sm:px-4 xl:grid-cols-[minmax(0,1.1fr)_minmax(0,0.72fr)_minmax(0,0.58fr)_minmax(0,0.82fr)_minmax(0,0.82fr)_minmax(0,0.82fr)_minmax(0,1fr)_auto] xl:items-center">
+              <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] gap-2 sm:col-span-2 xl:col-span-1 xl:block">
                 <input
-                  className="min-w-0 rounded-md border border-line bg-[#0b1020] px-3 py-2 outline-none focus:border-sky-500"
+                  className="min-w-0 w-full rounded-md border border-line bg-[#0b1020] px-3 py-2 outline-none focus:border-sky-500"
                   value={draft.name ?? row.name}
                   onChange={(event) => update(row, { name: event.target.value })}
                   disabled={rowSaving}
@@ -219,14 +219,14 @@ export default function ManualValueEditor({ investments = [], onSaved }) {
                   type="button"
                   onClick={() => removeInvestment(row)}
                   disabled={Boolean(saving)}
-                  className="rounded-md border border-line px-3 text-slate-400 hover:border-rose-500 hover:text-rose-300 lg:hidden"
+                  className="rounded-md border border-line px-3 text-slate-400 hover:border-rose-500 hover:text-rose-300 xl:hidden"
                   title="刪除"
                 >
                   <Trash2 size={16} />
                 </button>
               </div>
               <select
-                className="rounded-md border border-line bg-[#0b1020] px-3 py-2"
+                className="min-w-0 w-full rounded-md border border-line bg-[#0b1020] px-3 py-2"
                 value={draft.asset_type ?? row.asset_type}
                 onChange={(event) => update(row, { asset_type: event.target.value })}
                 disabled={rowSaving}
@@ -236,7 +236,7 @@ export default function ManualValueEditor({ investments = [], onSaved }) {
                 <option value="其他">其他</option>
               </select>
               <select
-                className="rounded-md border border-line bg-[#0b1020] px-3 py-2"
+                className="min-w-0 w-full rounded-md border border-line bg-[#0b1020] px-3 py-2"
                 value={currency}
                 onChange={(event) => update(row, { currency: event.target.value })}
                 disabled={rowSaving}
@@ -244,7 +244,7 @@ export default function ManualValueEditor({ investments = [], onSaved }) {
                 <option value="TWD">TWD</option>
                 <option value="USD">USD</option>
               </select>
-              <div className="grid gap-1 text-xs text-slate-400 lg:block">
+              <div className="grid min-w-0 gap-1 text-xs text-slate-400 xl:block">
                 <span>投入金額</span>
                 <MobileNumericInput
                   value={inputValue(row, 'cost')}
@@ -255,7 +255,7 @@ export default function ManualValueEditor({ investments = [], onSaved }) {
                   disabled={rowSaving}
                 />
               </div>
-              <div className="grid gap-1 text-xs text-slate-400 lg:block">
+              <div className="grid min-w-0 gap-1 text-xs text-slate-400 xl:block">
                 <span>現金量</span>
                 <MobileNumericInput
                   value={inputValue(row, 'cash_amount')}
@@ -266,7 +266,7 @@ export default function ManualValueEditor({ investments = [], onSaved }) {
                   disabled={rowSaving}
                 />
               </div>
-              <div className="grid gap-1 text-xs text-slate-400 lg:block">
+              <div className="grid min-w-0 gap-1 text-xs text-slate-400 xl:block">
                 <span>市值</span>
                 <MobileNumericInput
                   value={inputValue(row, 'value')}
@@ -277,12 +277,12 @@ export default function ManualValueEditor({ investments = [], onSaved }) {
                   disabled={rowSaving}
                 />
               </div>
-              <div className={`rounded-md bg-panel/60 px-3 py-2 text-right text-sm lg:bg-transparent lg:px-0 ${pnlClass(pnl)}`}>
+              <div className={`min-w-0 break-words rounded-md bg-panel/60 px-3 py-2 text-right text-sm xl:bg-transparent xl:px-0 ${pnlClass(pnl)}`}>
                 <div className="text-xs text-slate-400">現金 {percent(cashRatio)}</div>
                 <div>{hideAmounts ? percent(roi) : `${money(pnl, currency)} / ${percent(roi)}`}</div>
                 {rowSaving ? <span className="ml-2 text-slate-400">儲存中</span> : isDirty ? <span className="ml-2 text-amber-300">未儲存</span> : null}
               </div>
-              <div className="flex justify-end gap-1">
+              <div className="flex flex-wrap justify-end gap-1 sm:col-span-2 xl:col-span-1 xl:flex-nowrap">
                 {isDirty ? (
                   <>
                     <button
@@ -309,7 +309,7 @@ export default function ManualValueEditor({ investments = [], onSaved }) {
                   type="button"
                   onClick={() => removeInvestment(row)}
                   disabled={Boolean(saving)}
-                  className="hidden rounded-md p-2 text-slate-400 hover:bg-panel hover:text-rose-300 lg:block"
+                  className="hidden rounded-md p-2 text-slate-400 hover:bg-panel hover:text-rose-300 xl:block"
                   title="刪除"
                 >
                   <Trash2 size={17} />

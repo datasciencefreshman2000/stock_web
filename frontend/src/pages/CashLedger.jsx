@@ -226,7 +226,7 @@ export default function CashLedger() {
   }
 
   return (
-    <div className="grid gap-5">
+    <div className="grid min-w-0 gap-5">
       <header className="flex items-center gap-3">
         <Link
           to="/cash"
@@ -242,11 +242,11 @@ export default function CashLedger() {
         </div>
       </header>
 
-      <section className="grid grid-cols-[2.5rem_minmax(0,1fr)_2.5rem] items-center gap-2 rounded-md border border-line bg-surface p-2 sm:ml-auto sm:max-w-sm">
+      <section className="grid min-w-0 grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-center gap-2 rounded-md border border-line bg-surface p-2 sm:ml-auto sm:w-full sm:max-w-sm">
         <button
           type="button"
           onClick={() => selectMonth(shiftMonth(month, -1))}
-          className="grid h-10 w-10 place-items-center rounded-md text-slate-300 transition hover:bg-panel hover:text-white active:scale-[0.96]"
+          className="grid h-11 w-11 place-items-center rounded-md text-slate-300 transition hover:bg-panel hover:text-white active:scale-[0.96]"
           aria-label="上一個月"
           title="上一個月"
         >
@@ -263,7 +263,7 @@ export default function CashLedger() {
           type="button"
           onClick={() => selectMonth(shiftMonth(month, 1))}
           disabled={month >= currentMonth()}
-          className="grid h-10 w-10 place-items-center rounded-md text-slate-300 transition hover:bg-panel hover:text-white active:scale-[0.96] disabled:cursor-not-allowed disabled:opacity-30"
+          className="grid h-11 w-11 place-items-center rounded-md text-slate-300 transition hover:bg-panel hover:text-white active:scale-[0.96] disabled:cursor-not-allowed disabled:opacity-30"
           aria-label="下一個月"
           title="下一個月"
         >
@@ -284,7 +284,7 @@ export default function CashLedger() {
         ))}
       </div>
 
-      <details className="rounded border border-line bg-surface p-3 text-sm">
+      <details className="min-w-0 break-words rounded border border-line bg-surface p-3 text-sm">
         <summary className="cursor-pointer">餘額調整紀錄（{adjustmentsQuery.data?.adjustments?.length || 0} 筆）</summary>
         <p className="mt-2 text-xs text-slate-400">包含餘額校正與欠款加減。修改舊記帳時，後續已核對的餘額校正會保留；金額加減則繼續累計。</p>
         {adjustmentsQuery.error ? <ErrorBlock error={adjustmentsQuery.error} onRetry={adjustmentsQuery.refetch} /> : null}
@@ -300,7 +300,7 @@ export default function CashLedger() {
       {movementsQuery.error ? <ErrorBlock error={movementsQuery.error} /> : null}
 
       {!movementsQuery.isLoading && !movementsQuery.error ? (
-        <section className="overflow-hidden rounded-md border border-line bg-surface">
+        <section className="min-w-0 overflow-hidden rounded-md border border-line bg-surface">
           <div className="divide-y divide-line">
             {movements.map((row) => {
               const type = movementType(row)
@@ -309,8 +309,8 @@ export default function CashLedger() {
               return (
                 <div key={row.id} className="px-3 py-3 sm:px-4">
                   {editing ? (
-                    <form onSubmit={save} className="grid gap-3">
-                      <div className="grid gap-3 sm:grid-cols-3">
+                    <form onSubmit={save} className="ledger-edit-form grid min-w-0 gap-3">
+                      <div className="grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                         <label className="grid gap-1 text-xs text-slate-400">
                           日期
                           <input className="rounded-md border border-line bg-[#0b1020] px-3 py-2 text-sm text-white" type="date" value={form.movement_date} onChange={(event) => update('movement_date', event.target.value)} />
@@ -377,7 +377,7 @@ export default function CashLedger() {
                         備註
                         <input className="rounded-md border border-line bg-[#0b1020] px-3 py-2 text-sm text-white" value={form.note} onChange={(event) => update('note', event.target.value)} />
                       </label>
-                      <div className="flex justify-end gap-2">
+                      <div className="flex flex-wrap justify-end gap-2">
                         <button type="submit" disabled={saving} className="inline-flex items-center gap-1.5 rounded-md border border-emerald-500/70 bg-emerald-500/15 px-3 py-2 text-sm text-emerald-100 disabled:opacity-50">
                           <Save size={15} /> 儲存
                         </button>
@@ -387,26 +387,26 @@ export default function CashLedger() {
                       </div>
                     </form>
                   ) : (
-                    <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-3">
+                    <div className="grid min-w-0 gap-3 md:grid-cols-[minmax(0,1fr)_auto]">
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="text-xs text-slate-500">{row.movement_date}</span>
                           <span className="rounded-sm bg-panel px-1.5 py-0.5 text-[11px] text-slate-300">{row.to_bucket === CREDIT_CARD_DEBT && row.from_bucket ? '信用卡繳款' : TYPE_LABELS[type]}</span>
                           {details.tags.map((tag) => <span key={tag} className="rounded-full border border-sky-500/30 px-2 py-0.5 text-[10px] text-sky-200">{tag}</span>)}
                         </div>
-                        <div className="mt-1 text-sm text-slate-200">
+                        <div className="mt-1 break-words text-sm text-slate-200">
                           {row.from_bucket ? `${row.from_bucket} → ` : ''}{row.to_bucket}{row.affects_balance === false ? '（僅歷史紀錄）' : ''}
                         </div>
-                        {details.note ? <div className="mt-1 truncate text-xs text-slate-500">{details.note}</div> : null}
+                        {details.note ? <div className="mt-1 break-words text-xs text-slate-500">{details.note}</div> : null}
                       </div>
-                      <div className="flex items-center gap-2">
-                        <div className="text-right text-sm font-medium tabular-nums text-white">
+                      <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
+                        <div className="mr-auto min-w-0 break-words text-sm font-medium tabular-nums text-white md:text-right">
                           {hideAmounts ? maskAmount(money(row.amount, row.currency)) : money(row.amount, row.currency)}{row.to_currency && row.to_currency !== row.currency ? <div className="text-xs text-slate-400">→ {hideAmounts ? '••••' : money(row.to_amount, row.to_currency)}</div> : null}
                         </div>
-                        <button type="button" onClick={() => startEdit(row)} disabled={saving} className="grid h-8 w-8 place-items-center rounded-md border border-line text-slate-400 hover:border-sky-500 hover:text-sky-200" aria-label="修改記帳紀錄" title="修改">
+                        <button type="button" onClick={() => startEdit(row)} disabled={saving} className="grid h-11 w-11 shrink-0 place-items-center rounded-md border border-line text-slate-400 hover:border-sky-500 hover:text-sky-200" aria-label="修改記帳紀錄" title="修改">
                           <Edit3 size={14} />
                         </button>
-                        <button type="button" onClick={() => remove(row)} disabled={saving} className="grid h-8 w-8 place-items-center rounded-md border border-line text-slate-400 hover:border-rose-500 hover:text-rose-300" aria-label="刪除記帳紀錄" title="刪除">
+                        <button type="button" onClick={() => remove(row)} disabled={saving} className="grid h-11 w-11 shrink-0 place-items-center rounded-md border border-line text-slate-400 hover:border-rose-500 hover:text-rose-300" aria-label="刪除記帳紀錄" title="刪除">
                           <Trash2 size={14} />
                         </button>
                       </div>

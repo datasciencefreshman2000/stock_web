@@ -8,8 +8,8 @@ const items = [
   { to: '/cash', label: '現金', icon: Wallet },
   { to: '/holdings', label: '持倉', icon: BarChart3 },
   { to: '/', label: '總覽', icon: LayoutDashboard, featured: true },
-  { to: '/add-trade', label: '新增', icon: PlusCircle },
-  { to: '/history', label: '紀錄', icon: History },
+  { to: '/add-trade', label: '新增交易', icon: PlusCircle },
+  { to: '/history', label: '交易紀錄', icon: History },
 ]
 
 function pageIndex(pathname) {

@@ -26,7 +26,7 @@ export default function AccountInvestedPanel({ values = [] }) {
     </button>
     {open ? <div className="border-t border-line p-3">
       <p className="mb-3 text-xs text-slate-400">淨入金＝累計匯入減匯出；可用現金由淨入金與買賣收付計算。這裡只用於期初設定或校正，會保留調整紀錄。</p>
-      <div className="grid gap-3 sm:grid-cols-3">{ACCOUNTS.map(account => {
+      <div className="grid min-w-0 gap-3 md:grid-cols-2 xl:grid-cols-3">{ACCOUNTS.map(account => {
         const key = `invested_${account}`, original = map[key]
         return <div key={key} className="grid gap-2 text-xs text-slate-300"><span>{account}</span>
           <MobileNumericInput value={drafts[key]?.value ?? original?.value ?? 0} onChange={value => setDrafts(current => ({ ...current, [key]: { expected_updated_at: original?.updated_at, ...current[key], value, operation_id: crypto.randomUUID() } }))}

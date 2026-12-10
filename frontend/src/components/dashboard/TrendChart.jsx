@@ -20,21 +20,21 @@ export default function TrendChart({ widget, summary, onChange }) {
   const format = value => metric.percent ? percent(value) : hideAmounts ? '••••' : money(value)
   const trendColor = metric.color
   return <div className="trend-content" data-page-keys="off" data-swipe-nav="off">
-    <div className="flex flex-wrap items-start justify-between gap-3">
-      <div><div className="flex items-center gap-2 text-sm text-slate-400"><span className="h-2 w-2 rounded-full" style={{ background: trendColor }} />{metric.label}</div>
-        <div className="mt-3 text-3xl font-semibold tracking-tight tabular-nums text-white">{format(last)}</div>
+    <div className="trend-header flex min-w-0 flex-wrap items-start justify-between gap-3">
+      <div className="trend-summary"><div className="flex items-center gap-2 text-sm text-slate-400"><span className="h-2 w-2 shrink-0 rounded-full" style={{ background: trendColor }} />{metric.label}</div>
+        <div className="mt-3 break-words text-3xl font-semibold tracking-tight tabular-nums text-white [overflow-wrap:anywhere]">{format(last)}</div>
         <p className="mt-2 text-xs text-slate-500">{difference === null ? '累積更多紀錄後顯示區間變化' : <><span className={difference >= 0 ? 'text-emerald-300' : 'text-rose-300'}>{difference > 0 ? '+' : ''}{metric.percent ? `${number(difference * 100)} 個百分點` : format(difference)}</span> · 相較區間首筆</>}</p>
       </div>
       <label className="sr-only" htmlFor={`${id}-metric`}>圖表指標</label>
-      <select id={`${id}-metric`} aria-label="圖表指標" className="vault-select max-w-[12rem]" value={widget.metric} onChange={e => onChange({ metric: e.target.value })}>{Object.entries(METRICS).map(([key, m]) => <option key={key} value={key}>{m.label}</option>)}</select>
+      <select id={`${id}-metric`} aria-label="圖表指標" className="vault-select trend-metric-select" value={widget.metric} onChange={e => onChange({ metric: e.target.value })}>{Object.entries(METRICS).map(([key, m]) => <option key={key} value={key}>{m.label}</option>)}</select>
     </div>
-    <div className="mt-5 flex flex-wrap items-center justify-between gap-2">
+    <div className="trend-filters mt-5 flex min-w-0 flex-wrap items-center justify-between gap-3">
       <div className="vault-segments" aria-label="圖表時間範圍">{RANGES.map(([days, label]) => <button type="button" key={days} aria-pressed={widget.days === days} onClick={() => onChange({ days })}>{label}</button>)}</div>
-      <div className="flex gap-2"><select aria-label="圖表帳戶" className="vault-select" value={widget.account} onChange={e => onChange({ account: e.target.value })}>{SCOPES.map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select>
+      <div className="trend-scope-controls"><select aria-label="圖表帳戶" className="vault-select" value={widget.account} onChange={e => onChange({ account: e.target.value })}>{SCOPES.map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select>
         <select aria-label="圖表樣式" className="vault-select" value={widget.style} onChange={e => onChange({ style: e.target.value })}><option value="area">面積圖</option><option value="line">折線圖</option></select></div>
     </div>
     {query.error ? <div role="alert" className="mt-4 rounded-xl border border-rose-400/20 p-3 text-sm text-rose-200">歷史資料讀取失敗。<button type="button" onClick={() => query.refetch()} className="ml-2 underline">重新讀取</button></div> : null}
-    <div className="vault-trend-chart mt-5 h-64 sm:h-72" role="img" aria-label={`${metric.label}歷史趨勢，${available.length} 個資料點`}>
+    <div className="vault-trend-chart mt-5 h-64 min-w-0 sm:h-72" role="img" aria-label={`${metric.label}歷史趨勢，${available.length} 個資料點`}>
       {query.isLoading ? <div className="flex h-full items-center justify-center text-sm text-slate-500">正在整理歷史快照…</div> : available.length < 2 ? <div className="flex h-full flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-line text-center text-sm text-slate-400"><span>歷史曲線準備中</span><span className="max-w-xs px-4 text-xs leading-5 text-slate-500">至少需要兩筆有效紀錄。系統會依排程持續累積，沒有紀錄的過去不會補畫。</span></div> : <ResponsiveContainer width="100%" height="100%">
         <ComposedChart data={data} margin={{ top: 12, right: 8, left: 4, bottom: 4 }} accessibilityLayer>
           <defs><linearGradient id={id} x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor={trendColor} stopOpacity={0.22} /><stop offset="100%" stopColor={trendColor} stopOpacity={0.01} /></linearGradient></defs>

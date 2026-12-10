@@ -32,12 +32,12 @@ export default function CashRatioSection({ accounts = {}, hideAmounts }) {
   if (!rows.length) return null
 
   return (
-    <section className="rounded-md border border-line bg-surface">
+    <section className="min-w-0 rounded-md border border-line bg-surface">
       <div className="border-b border-line bg-panel px-4 py-3 text-sm font-medium">帳戶現金比例</div>
       <div className="divide-y divide-line">
         {rows.map((row) => (
           <div key={row.name} className="px-4 py-4">
-            <div className="mb-2 flex items-center justify-between gap-2 text-sm">
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-sm">
               <span className="flex min-w-0 items-center gap-1.5">
                 <span className="font-medium text-white">{row.name}</span>
                 {row.external ? (
@@ -58,16 +58,16 @@ export default function CashRatioSection({ accounts = {}, hideAmounts }) {
               <AllocationBar stockRatio={row.stockRatio} cashRatio={row.cashRatio} />
             </div> : null}
             <div className="grid grid-cols-2 gap-3 text-xs">
-              <div className="flex items-center gap-2">
-                <span className="h-2 w-2 rounded-sm bg-sky-400" />
-                <div>
+              <div className="flex min-w-0 items-center gap-2">
+                <span className="h-2 w-2 shrink-0 rounded-sm bg-sky-400" />
+                <div className="min-w-0 break-words">
                   <div className="text-slate-400">股票市值</div>
                   <div className="text-slate-100">{hideAmounts ? '••••' : money(row.stocks, row.currency)}</div>
                 </div>
               </div>
-              <div className="flex items-center gap-2">
-                <span className="h-2 w-2 rounded-sm bg-amber-400" />
-                <div>
+              <div className="flex min-w-0 items-center gap-2">
+                <span className="h-2 w-2 shrink-0 rounded-sm bg-amber-400" />
+                <div className="min-w-0 break-words">
                   <div className="text-slate-400">帳戶現金</div>
                   <div className="text-slate-100">{hideAmounts ? '••••' : money(row.cash, row.currency)}</div>
                 </div>

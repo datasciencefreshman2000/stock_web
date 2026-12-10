@@ -7,13 +7,13 @@ export default function HoldingTradeDetails({ row, trades, loading, error, curre
   const currentPrice = row.current_price == null ? null : Number(row.current_price)
 
   return (
-    <div data-holding-detail className={`rounded-md border border-line bg-panel/70 p-3 ${className}`}>
+    <div data-holding-detail className={`min-w-0 rounded-md border border-line bg-panel/70 p-3 ${className}`}>
       <div className="mb-2 flex items-center justify-between gap-3">
-        <div>
+        <div className="min-w-0 break-words">
           <div className="text-sm font-medium text-white">{row.ticker} 買入紀錄</div>
           <div className="text-xs text-slate-500">以目前現價估算，成本及已實現損益含買賣費用</div>
         </div>
-        <button type="button" onClick={onClose} className="rounded-md border border-line p-1.5 text-slate-400 hover:border-sky-500 hover:text-white" aria-label="收起明細">
+        <button type="button" onClick={onClose} className="shrink-0 rounded-md border border-line p-1.5 text-slate-400 hover:border-sky-500 hover:text-white" aria-label="收起明細">
           <X size={15} />
         </button>
       </div>
@@ -21,7 +21,7 @@ export default function HoldingTradeDetails({ row, trades, loading, error, curre
       {error ? <div className="text-xs text-rose-300">{error}</div> : null}
       {!loading && !error && !trades.length ? <div className="text-xs text-slate-500">沒有買入紀錄。</div> : null}
       {!loading && !error && trades.length ? (
-        <div className="overflow-x-auto">
+        <div className="min-w-0 overflow-x-auto" tabIndex={0} role="region" aria-label="持倉買入明細，可橫向捲動">
           <table className="w-full min-w-[700px] text-xs">
             <thead className="text-slate-400">
               <tr>

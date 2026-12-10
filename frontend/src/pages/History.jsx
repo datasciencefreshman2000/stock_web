@@ -98,16 +98,16 @@ export default function History() {
   }
 
   return (
-    <div className="grid gap-5">
+    <div className="grid min-w-0 gap-5">
       <header>
         <h1 className="text-2xl font-semibold">交易紀錄</h1>
       </header>
 
-      <section className="grid grid-cols-2 gap-3 rounded-md border border-line bg-surface p-4 sm:grid-cols-4">
-        <label className="grid gap-2 text-sm">
+      <section className="grid min-w-0 grid-cols-2 gap-3 rounded-md border border-line bg-surface p-4 lg:grid-cols-4">
+        <label className="grid min-w-0 gap-2 text-sm">
           帳戶
           <select
-            className="rounded-md border border-line bg-[#0b1020] px-3 py-2"
+            className="min-w-0 w-full rounded-md border border-line bg-[#0b1020] px-3 py-2"
             value={account}
             onChange={(e) => {
               cancelEdit()
@@ -119,19 +119,19 @@ export default function History() {
             ))}
           </select>
         </label>
-        <label className="grid gap-2 text-sm">
+        <label className="grid min-w-0 gap-2 text-sm">
           代號
           <input autoCapitalize="characters" autoCorrect="off" spellCheck={false} className="rounded-md border border-line bg-[#0b1020] px-3 py-2" value={filters.ticker} onChange={(e) => setFilters((current) => ({ ...current, ticker: e.target.value.toUpperCase() }))} />
         </label>
-        <label className="grid gap-2 text-sm">
+        <label className="grid min-w-0 gap-2 text-sm">
           起日
           <input className="rounded-md border border-line bg-[#0b1020] px-3 py-2" type="date" value={filters.start_date} onChange={(e) => setFilters((current) => ({ ...current, start_date: e.target.value }))} />
         </label>
-        <label className="grid gap-2 text-sm">
+        <label className="grid min-w-0 gap-2 text-sm">
           迄日
           <input className="rounded-md border border-line bg-[#0b1020] px-3 py-2" type="date" value={filters.end_date} onChange={(e) => setFilters((current) => ({ ...current, end_date: e.target.value }))} />
         </label>
-        <div className="col-span-2 flex flex-wrap gap-2 sm:col-span-4">
+        <div className="col-span-2 flex flex-wrap gap-2 lg:col-span-4">
           {[
             ['1d', '1日'],
             ['7d', '7日'],
@@ -153,15 +153,15 @@ export default function History() {
         </div>
       </section>
 
-      <div className="flex items-center justify-between text-xs text-slate-400"><span>已載入 {trades.length} 筆交易</span><button type="button" onClick={() => setFilters({ ticker: '', ...rangeFilters('all') })} className="rounded border border-line px-3">清除篩選</button></div>
+      <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-slate-400"><span>已載入 {trades.length} 筆交易</span><button type="button" onClick={() => setFilters({ ticker: '', ...rangeFilters('all') })} className="rounded border border-line px-3">清除篩選</button></div>
       {!loading && !error && !trades.length ? <p role="status" className="rounded border border-line p-5 text-slate-300">沒有符合目前帳戶與日期條件的交易。可選全部日期或清除篩選。</p> : null}
       {loading ? <LoadingBlock label="正在讀取交易紀錄" /> : null}
       {error ? <ErrorBlock error={error} /> : null}
       {actionError ? <div className="rounded-md border border-rose-900/60 bg-rose-950/40 px-4 py-3 text-sm text-rose-200">{actionError}</div> : null}
 
       {!loading && !error ? (
-        <div className="overflow-hidden rounded-md border border-line bg-surface">
-          <div className="divide-y divide-line sm:hidden">
+        <div className="min-w-0 overflow-hidden rounded-md border border-line bg-surface">
+          <div className="divide-y divide-line xl:hidden">
             {trades.map((trade) => {
               const isBuy = Number(trade.buy_qty || 0) > 0
               const qty = tradeQty(trade)
@@ -171,8 +171,8 @@ export default function History() {
               const isEditing = editingId === trade.id
               return (
                 <div key={trade.id} className="px-3 py-3">
-                  <div className="mb-2 flex items-start justify-between gap-3">
-                    <div>
+                  <div className="mb-2 flex flex-wrap items-start justify-between gap-3">
+                    <div className="min-w-0 break-words">
                       <div className="font-medium text-white">{trade.ticker}</div>
                       {trade.company_name ? <div className="text-xs text-slate-400">{trade.company_name}</div> : null}
                       <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-400">
@@ -214,7 +214,7 @@ export default function History() {
                     />
                   ) : (
                     <>
-                      <div className="grid grid-cols-[0.8fr_0.9fr_1.4fr_0.9fr] gap-2 text-xs">
+                      <div className="history-card-metrics grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
                         <div>
                           <div className="text-slate-400">數量</div>
                           <div className="text-slate-100">{hideAmounts ? MASKED_VALUE : number(qty, 4)}</div>
@@ -225,21 +225,21 @@ export default function History() {
                         </div>
                         <div>
                           <div className="text-slate-400">總金額</div>
-                          <div className="truncate text-slate-100">{hideAmounts ? MASKED_VALUE : money(amount, currency)}</div>
+                          <div className="break-words text-slate-100">{hideAmounts ? MASKED_VALUE : money(amount, currency)}</div>
                         </div>
                         <div>
                           <div className="text-slate-400">佔帳戶</div>
                           <div className="text-slate-100">{percent(ratio)}</div>
                         </div>
                       </div>
-                      {trade.note ? <div className="mt-2 text-xs text-slate-500">{trade.note}</div> : null}
+                      {trade.note ? <div className="mt-2 break-words text-xs text-slate-500">{trade.note}</div> : null}
                     </>
                   )}
                 </div>
               )
             })}
           </div>
-          <div className="hidden max-h-[calc(100vh-220px)] overflow-auto sm:block">
+          <div className="hidden max-h-[calc(100vh-220px)] min-w-0 overflow-auto xl:block" tabIndex={0} role="region" aria-label="交易紀錄表格，可橫向捲動">
             <table className="w-full min-w-[1040px] text-left text-sm">
               <thead className="border-b border-line bg-panel text-slate-300">
                 <tr>
@@ -294,7 +294,7 @@ export default function History() {
                       <td className="px-4 py-3 text-right">{hideAmounts ? MASKED_VALUE : number(trade.price, 2)}</td>
                       <td className="px-4 py-3 text-right">{hideAmounts ? MASKED_VALUE : money(amount, currency)}</td>
                       <td className="px-4 py-3 text-right">{percent(ratio)}</td>
-                      <td className="px-4 py-3 text-slate-400">{trade.note}</td>
+                      <td className="max-w-64 break-words px-4 py-3 text-slate-400 [overflow-wrap:anywhere]">{trade.note}</td>
                       <td className="px-4 py-3 text-right">
                         <div className="flex justify-end gap-1">
                           <button
