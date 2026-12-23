@@ -178,7 +178,7 @@ def test_adjustment_rpc_keeps_signed_amount_and_operation_id(monkeypatch):
 
 
 @pytest.mark.parametrize("code,status", [
-    ("P0002", 404), ("40001", 409), ("23505", 409),
+    ("P0002", 404), ("PT409", 409), ("40001", 409), ("23505", 409),
     ("22023", 400), ("23514", 400),
     ("PGRST202", 503), ("42P01", 503), ("42703", 503),
 ])

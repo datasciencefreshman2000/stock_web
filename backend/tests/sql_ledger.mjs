@@ -118,7 +118,7 @@ assert.equal(await currentRevision(),replayRevision)
 assert.equal((await clean.query("select count(*)::int as n from balance_adjustments where operation_id=$1",[adjustOp])).rows[0].n,1)
 assert.equal(Number((await clean.query("select amount from cash_accounts where name='銀行測試'")).rows[0].amount),5000)
 await assert.rejects(adjust(debt.id,{...payload,delta:300},adjustOp),e=>e.code==='22023')
-await assert.rejects(adjust(debt.id,{...payload,delta:1},'10000000-0000-4000-8000-000000000003'),e=>e.code==='40001')
+await assert.rejects(adjust(debt.id,{...payload,delta:1},'10000000-0000-4000-8000-000000000003'),e=>e.code==='PT409')
 for (const delta of [0,0.001,750,'NaN','Infinity']) {
   await assert.rejects(adjust(debt.id,{delta,reason:'invalid'},'10000000-0000-4000-8000-000000000004'),e=>e.code==='22023')
 }
@@ -183,5 +183,15 @@ for(const role of ['anon','authenticated']) {
   await clean.exec('reset role')
 }
 console.log('PASS: daily history selection, scope and incomplete-valuation exclusion, compact results, dividend checkpoint persistence, latest-only checkpoints, revision guard and private RPCs')
+const conflictRow=(await clean.query("insert into manual_investments(name,asset_type,currency,cost,value,cash_amount) values('conflict-test','其他','TWD',100,120,0) returning id")).rows[0]
+for (const action of ['investment.update','investment.bulk']) {
+  const item={id:conflictRow.id,expected_updated_at:'1900-01-01T00:00:00Z',value:999}
+  await assert.rejects(clean.query('select apply_app_operation($1,$2,$3,$4)',[
+    action,action==='investment.bulk'?{investments:[item]}:item,conflictRow.id,crypto.randomUUID(),
+  ]),e=>e.code==='PT409')
+}
+assert.equal(Number((await clean.query('select value from manual_investments where id=$1',[conflictRow.id])).rows[0].value),120)
+assert.equal((await clean.query("select proname from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and prosrc like '%40001%'")).rows.length,0)
+console.log('PASS: stale individual/bulk investment writes return PT409 without overwriting values; no custom serialization failures remain')
 await clean.close()
 console.log('PASS: generated fresh-database setup creates all tables/RPCs without personal seed assets')

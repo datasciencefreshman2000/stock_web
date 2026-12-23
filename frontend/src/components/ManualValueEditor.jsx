@@ -23,9 +23,27 @@ export default function ManualValueEditor({ investments = [], onSaved }) {
   const [saving, setSaving] = useState('')
   const mutationInFlight = useRef(false)
   const [error, setError] = useState('')
+  const [conflicted, setConflicted] = useState(false)
   const [drafts, setDrafts] = usePersistentState('investments', {})
   const dirtyIds = useMemo(() => Object.keys(drafts), [drafts])
   const hasChanges = dirtyIds.length > 0
+
+  async function handleSaveError(err) {
+    if (err.status !== 409) return setError(err.message || '儲存失敗')
+    setConflicted(true)
+    setError('資料已被其他操作更新，本次未儲存。草稿仍保留，請先複製需要的內容，再放棄草稿並依最新資料重新輸入。')
+    try { await onSaved?.() } catch { /* keep the conflict blocked until the user reloads */ }
+  }
+
+  async function discardConflictingDrafts() {
+    if (!window.confirm('放棄目前未儲存的投資草稿，重新讀取最新資料？')) return
+    try {
+      await onSaved?.()
+      setDrafts({})
+      setConflicted(false)
+      setError('')
+    } catch { setError('重新讀取失敗，草稿已保留，請稍後再試。') }
+  }
 
   function rowCurrency(row) {
     return drafts[row.id]?.currency ?? row.currency ?? 'TWD'
@@ -80,7 +98,7 @@ export default function ManualValueEditor({ investments = [], onSaved }) {
   }
 
   async function saveRow(row) {
-    if (!drafts[row.id] || mutationInFlight.current) return
+    if (!drafts[row.id] || mutationInFlight.current || conflicted) return
     const payload = payloadFor(row)
     mutationInFlight.current = true
     setSaving(row.id)
@@ -90,7 +108,7 @@ export default function ManualValueEditor({ investments = [], onSaved }) {
       clearDraft(row, payload.operation_id)
       await onSaved?.()
     } catch (err) {
-      setError(err.message || '儲存失敗')
+      await handleSaveError(err)
     } finally {
       mutationInFlight.current = false
       setSaving('')
@@ -98,7 +116,7 @@ export default function ManualValueEditor({ investments = [], onSaved }) {
   }
 
   async function saveAll() {
-    if (mutationInFlight.current) return
+    if (mutationInFlight.current || conflicted) return
     const rows = investments.filter((row) => drafts[row.id])
     if (!rows.length) return
     const submitted = rows.map((row) => ({ id: row.id, ...payloadFor(row) }))
@@ -116,7 +134,7 @@ export default function ManualValueEditor({ investments = [], onSaved }) {
       })
       await onSaved?.()
     } catch (err) {
-      setError(err.message || '儲存失敗')
+      await handleSaveError(err)
     } finally {
       mutationInFlight.current = false
       setSaving('')
@@ -172,7 +190,7 @@ export default function ManualValueEditor({ investments = [], onSaved }) {
           <button
             type="button"
             onClick={saveAll}
-            disabled={!hasChanges || Boolean(saving)}
+            disabled={!hasChanges || Boolean(saving) || conflicted}
             className="inline-flex items-center gap-2 rounded-md border border-emerald-500 bg-emerald-500/15 px-3 py-2 text-sm text-emerald-100 disabled:cursor-not-allowed disabled:opacity-40"
           >
             <Save size={15} />
@@ -180,7 +198,7 @@ export default function ManualValueEditor({ investments = [], onSaved }) {
           </button>
           <button
             type="button"
-            onClick={() => setDrafts({})}
+            onClick={() => conflicted ? discardConflictingDrafts() : setDrafts({})}
             disabled={!hasChanges || Boolean(saving)}
             className="rounded-md border border-line px-3 py-2 text-slate-300 hover:border-sky-500 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
             title="取消未儲存變更"
@@ -193,6 +211,7 @@ export default function ManualValueEditor({ investments = [], onSaved }) {
         </div>
       </div>
       {error ? <div className="border-b border-rose-900/60 bg-rose-950/40 px-4 py-3 text-sm text-rose-200">{error}</div> : null}
+      {conflicted ? <button type="button" onClick={discardConflictingDrafts} className="m-3 rounded border border-amber-500 px-3 py-2 text-sm text-amber-100">放棄草稿，重新讀取最新資料</button> : null}
       <div className="divide-y divide-line">
         {investments.map((row) => {
           const draft = drafts[row.id] || {}

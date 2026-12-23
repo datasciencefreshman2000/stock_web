@@ -42,7 +42,7 @@ def call_money_rpc(name: str, params: dict) -> dict:
         code = str(getattr(exc, "code", ""))
         if code == "P0002":
             raise HTTPException(404, "資料不存在或已刪除，請重新整理。") from exc
-        if code in {"40001", "23505"}:
+        if code in {"PT409", "40001", "23505"}:
             raise HTTPException(409, "資料已更新，請重新讀取後再試；相同操作重試不會重複入帳。") from exc
         if code in {"22023", "23514"}:
             raise HTTPException(400, getattr(exc, "message", "金額、幣別或帳戶不正確。")) from exc
